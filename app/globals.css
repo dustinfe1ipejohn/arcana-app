@@ -143,3 +143,8 @@ label.meta { display: block; margin-bottom: 6px; }
 .ct-person b { font-weight: 500; }
 .ct-x { position: absolute; right: 0; top: 6px; border: 0; background: none; cursor: pointer; color: var(--mute); font-size: 15px; line-height: 1; }
 .ct-x:hover { color: var(--flag); }
+/* Clients: narrow table so the card always fits */
+.ct { min-width: 0; table-layout: auto; }
+.ct td.wrap { max-width: 220px; }
+.ct-card.ct-empty { background: var(--wash); border-style: dashed; }
+.ct-live { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #3BA55C; margin-right: 6px; vertical-align: 1px; }

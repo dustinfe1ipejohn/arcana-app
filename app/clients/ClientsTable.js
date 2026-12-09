@@ -77,26 +77,29 @@ export default function ClientsTable({ rows: initial, back, dropbox }) {
         <div style={{ overflowX: 'auto' }}>
           <table className="ct">
             <thead>
-              <tr><th style={{ width: 24 }}><SelectAll /></th><th>Name</th><th>Type</th><th>Company</th><th>Phone</th><th>Email</th><th>ST-120</th><th>From</th></tr>
+              <tr><th style={{ width: 24 }}><SelectAll /></th><th>Name</th><th>Type</th><th>Email</th><th>Phone</th></tr>
             </thead>
             <tbody>
               {rows.map((c) => (edit?.id === c.id ? (
                 <tr key={c.id} className="on">
                   <td />
-                  <td>{cell('name', 140)}</td>
-                  <td><TypePick c={c} onSaved={put} onErr={setErr} /></td>
-                  <td>{cell('company', 120)}</td>
-                  <td>{cell('phone', 110)}</td>
-                  <td>{cell('email', 170)}</td>
-                  <td colSpan={2} style={{ whiteSpace: 'nowrap' }}>
-                    <button type="button" className="btn tight solid" onClick={saveEdit}>Save</button>{' '}
-                    <button type="button" className="btn tight" onClick={() => setEdit(null)}>Cancel</button>
+                  <td>
+                    {cell('name', 120)}
+                    <div style={{ marginTop: 4 }}>{cell('company', 120)}</div>
+                    <div style={{ marginTop: 4, whiteSpace: 'nowrap' }}>
+                      <button type="button" className="btn tight solid" onClick={saveEdit}>Save</button>{' '}
+                      <button type="button" className="btn tight" onClick={() => setEdit(null)}>Cancel</button>
+                    </div>
                   </td>
+                  <td><TypePick c={c} onSaved={put} onErr={setErr} /></td>
+                  <td>{cell('email', 150)}</td>
+                  <td>{cell('phone', 100)}</td>
                 </tr>
               ) : (
                 <tr key={c.id} className={c.id === sel ? 'on' : ''}>
                   <td><input type="checkbox" name="ids" value={c.id} aria-label={`Select ${c.name}`} /></td>
                   <td>
+                    {c.n_open > 0 && <span className="ct-live" title={`${c.n_open} open inquir${c.n_open === 1 ? 'y' : 'ies'}`} />}
                     <button type="button" className="ct-name" onClick={() => setSel(c.id === sel ? null : c.id)}
                       onDoubleClick={() => { setSel(c.id); setEdit({ id: c.id, name: c.name, company: c.company, phone: c.phone, email: c.email }); }}>
                       {c.name}
@@ -105,11 +108,8 @@ export default function ClientsTable({ rows: initial, back, dropbox }) {
                     {c.review && <span className="ct-flag" title={c.review}>check</span>}
                   </td>
                   <td><TypePick c={c} onSaved={put} onErr={setErr} /></td>
-                  <td className="mute">{c.company || ''}</td>
-                  <td className="nowrap">{c.phone || ''}</td>
                   <td className="mute wrap">{c.email || ''}</td>
-                  <td className="nowrap">{stLink(c) ? <a href={stLink(c)} target="_blank" rel="noreferrer">View</a> : c.st120 ? 'On file' : c.tax_exempt ? <span className="mute">Exempt</span> : ''}</td>
-                  <td className="mute">{SRC[c.source]}</td>
+                  <td className="nowrap">{c.phone || ''}</td>
                 </tr>
               )))}
             </tbody>
@@ -117,6 +117,13 @@ export default function ClientsTable({ rows: initial, back, dropbox }) {
         </div>
       </form>
 
+      {!cur && (
+        <aside className="ct-card ct-empty" aria-label="Contact card">
+          <div className="meta">Contact card</div>
+          <div className="sub" style={{ fontSize: 13, lineHeight: 1.5 }}>Click a name to see their details, people, ST-120 and inquiries here. Double-click a name to edit it in the list.</div>
+          <div className="sub" style={{ fontSize: 12 }}><span className="ct-live" style={{ marginRight: 6 }} />Active: has an open inquiry. Active clients are listed first.</div>
+        </aside>
+      )}
       {cur && (
         <aside className="ct-card" aria-label={`${cur.name} contact card`}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
