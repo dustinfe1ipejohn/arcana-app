@@ -138,3 +138,8 @@ label.meta { display: block; margin-bottom: 6px; }
 .ct-kv dd { margin: 0; overflow-wrap: anywhere; }
 .ct-inq { display: flex; flex-direction: column; gap: 1px; padding: 6px 0; border-top: 1px solid var(--line); text-decoration: none; font-size: 13px; }
 @media (max-width: 900px) { .ct-wrap { flex-direction: column; } .ct-card { width: 100%; position: static; } }
+.ct-people { margin-left: 6px; font-size: 10px; padding: 2px 5px; border-radius: 8px; background: var(--wash2); color: var(--ink2); vertical-align: 1px; }
+.ct-person { position: relative; display: flex; flex-direction: column; gap: 1px; padding: 6px 22px 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.ct-person b { font-weight: 500; }
+.ct-x { position: absolute; right: 0; top: 6px; border: 0; background: none; cursor: pointer; color: var(--mute); font-size: 15px; line-height: 1; }
+.ct-x:hover { color: var(--flag); }

@@ -28,15 +28,33 @@ export default function ClientsTable({ rows: initial, back, dropbox }) {
   const [edit, setEdit] = useState(null); // { id, name, company, phone, email }
   const [err, setErr] = useState('');
   const [inq, setInq] = useState(null);
+  const [people, setPeople] = useState(null);
+  const [np, setNp] = useState(null); // new person being typed: { name, role, email, phone }
   useEffect(() => setRows(initial), [initial]);
   const put = (c) => setRows((rs) => rs.map((r) => (r.id === c.id ? { ...r, ...c } : r)));
   const cur = rows.find((r) => r.id === sel);
 
   useEffect(() => {
-    setInq(null);
+    setInq(null); setPeople(null); setNp(null);
     if (!sel) return;
-    fetch(`/api/clients/card?id=${sel}`).then((r) => r.json()).then((j) => setInq(j.inquiries || [])).catch(() => setInq([]));
+    fetch(`/api/clients/card?id=${sel}`).then((r) => r.json()).then((j) => { setInq(j.inquiries || []); setPeople(j.people || []); }).catch(() => { setInq([]); setPeople([]); });
   }, [sel]);
+
+  const contactsApi = (body) => fetch('/api/clients/contacts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then((r) => r.json()).catch(() => ({ ok: false, error: 'No connection. Try again.' }));
+  async function addPerson() {
+    const r = await contactsApi({ op: 'add', client_id: sel, ...np });
+    if (!r.ok) { setErr(r.error); return; }
+    setPeople((p) => [...(p || []), r.contact]); setNp(null); setErr('');
+    setRows((rs) => rs.map((x) => (x.id === sel ? { ...x, n_people: (x.n_people || 0) + 1 } : x)));
+  }
+  async function dropPerson(p) {
+    if (!confirm(`Remove ${p.name} from this client?`)) return;
+    const r = await contactsApi({ op: 'remove', id: p.id });
+    if (!r.ok) { setErr(r.error); return; }
+    setPeople((ps) => ps.filter((x) => x.id !== p.id));
+    setRows((rs) => rs.map((x) => (x.id === sel ? { ...x, n_people: Math.max(0, (x.n_people || 1) - 1) } : x)));
+  }
 
   async function saveEdit() {
     const { id, ...patch } = edit;
@@ -83,6 +101,7 @@ export default function ClientsTable({ rows: initial, back, dropbox }) {
                       onDoubleClick={() => { setSel(c.id); setEdit({ id: c.id, name: c.name, company: c.company, phone: c.phone, email: c.email }); }}>
                       {c.name}
                     </button>
+                    {c.n_people > 0 && <span className="ct-people" title={`${c.n_people + 1} people`}>+{c.n_people}</span>}
                     {c.review && <span className="ct-flag" title={c.review}>check</span>}
                   </td>
                   <td><TypePick c={c} onSaved={put} onErr={setErr} /></td>
@@ -121,6 +140,33 @@ export default function ClientsTable({ rows: initial, back, dropbox }) {
             <button type="button" className="btn tight full" onClick={() => setEdit({ id: cur.id, name: cur.name, company: cur.company, phone: cur.phone, email: cur.email })}>Edit</button>
             {dropbox && <UploadST120 clientId={cur.id} has={!!cur.st120} />}
             <a className="sub" href={`/clients/${cur.id}`} style={{ fontSize: 12 }}>Full page</a>
+          </div>
+          <div>
+            <div className="meta" style={{ marginBottom: 6 }}>People</div>
+            <div className="ct-person"><b>{cur.contact || cur.name}</b><span className="sub">Main contact{cur.email ? ` · ${cur.email}` : ''}</span></div>
+            {people == null ? <div className="sub">Loading…</div> : people.map((p) => (
+              <div key={p.id} className="ct-person">
+                <b>{p.name}{p.role ? <span className="sub" style={{ fontWeight: 400 }}> · {p.role}</span> : null}</b>
+                <span className="sub">
+                  {p.email ? <a href={`mailto:${p.email}`}>{p.email}</a> : null}{p.email && p.phone ? ' · ' : ''}{p.phone ? <a href={`tel:${p.phone.replace(/[^\d+]/g, '')}`}>{p.phone}</a> : null}
+                </span>
+                <button type="button" className="ct-x" aria-label={`Remove ${p.name}`} onClick={() => dropPerson(p)}>×</button>
+              </div>
+            ))}
+            {np ? (
+              <div className="stack" style={{ gap: 4, marginTop: 6 }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addPerson(); } if (e.key === 'Escape') setNp(null); }}>
+                <input className="fi tight" placeholder="Name" value={np.name} autoFocus onChange={(e) => setNp({ ...np, name: e.target.value })} />
+                <input className="fi tight" placeholder="Role (e.g. Project manager)" value={np.role} onChange={(e) => setNp({ ...np, role: e.target.value })} />
+                <input className="fi tight" placeholder="Email" type="email" value={np.email} onChange={(e) => setNp({ ...np, email: e.target.value })} />
+                <input className="fi tight" placeholder="Phone" value={np.phone} onChange={(e) => setNp({ ...np, phone: e.target.value })} />
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button type="button" className="btn tight solid" onClick={addPerson}>Add</button>
+                  <button type="button" className="btn tight" onClick={() => setNp(null)}>Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <button type="button" className="btn tight full" style={{ marginTop: 6 }} onClick={() => setNp({ name: '', role: '', email: '', phone: '' })}>+ Add a person</button>
+            )}
           </div>
           <dl className="ct-kv" style={{ opacity: 0.55 }} title="These fill in once QuickBooks and Projects are connected">
             <dt>Balance</dt><dd>Links when QuickBooks is connected</dd>

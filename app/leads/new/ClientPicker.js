@@ -10,8 +10,9 @@ export default function ClientPicker({ initial }) {
 
   function fill(c) {
     const set = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.value = v; };
-    set('n', c ? (c.contact || c.name) : '');
-    set('co', c ? (c.company || (c.contact ? c.name : '')) : '');
+    // A person at a company: their name, the company as the company.
+    set('n', c ? (c.contact_name || c.contact || c.name) : '');
+    set('co', c ? (c.contact_name ? (c.company || c.name) : (c.company || (c.contact ? c.name : ''))) : '');
     set('ph', c?.phone || ''); set('em', c?.email || ''); set('ad', c?.address || '');
     document.querySelectorAll('input[name="client_type"]').forEach((r) => { r.checked = !!c && r.value === c.client_type; });
   }
@@ -29,10 +30,11 @@ export default function ClientPicker({ initial }) {
   return (
     <div className="box" style={{ gap: 10 }}>
       <input type="hidden" name="client_id" value={picked?.id || ''} />
+      <input type="hidden" name="contact_id" value={picked?.contact_id || ''} />
       <span className="meta">Existing client?</span>
       {picked ? (
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 15 }}><b style={{ fontWeight: 500 }}>{picked.name}</b>{picked.company && picked.company !== picked.name ? ` · ${picked.company}` : ''}</span>
+          <span style={{ fontSize: 15 }}><b style={{ fontWeight: 500 }}>{picked.contact_name || picked.name}</b>{picked.contact_name ? ` · ${picked.name}` : picked.company && picked.company !== picked.name ? ` · ${picked.company}` : ''}</span>
           <button type="button" className="btn" style={{ minHeight: 36 }} onClick={() => { setPicked(null); fill(null); }}>Not them — clear</button>
         </div>
       ) : (
@@ -41,10 +43,10 @@ export default function ClientPicker({ initial }) {
           {hits.length > 0 && (
             <div className="stack" style={{ gap: 4 }}>
               {hits.map((c) => (
-                <button type="button" key={c.id} className="btn full" style={{ minHeight: 0, padding: '10px 12px', display: 'block' }}
+                <button type="button" key={`${c.id}-${c.contact_id || 0}`} className="btn full" style={{ minHeight: 0, padding: '10px 12px', display: 'block' }}
                   onClick={() => { setPicked(c); setHits([]); setQ(''); fill(c); }}>
-                  <b style={{ fontWeight: 500 }}>{c.name}</b>
-                  <span className="sub" style={{ display: 'block', fontSize: 12 }}>{[c.company, c.contact, c.email, c.phone].filter(Boolean).join(' · ')}</span>
+                  <b style={{ fontWeight: 500 }}>{c.contact_name ? `${c.contact_name} · ${c.name}` : c.name}</b>
+                  <span className="sub" style={{ display: 'block', fontSize: 12 }}>{[c.contact_name ? null : c.company, c.email, c.phone].filter(Boolean).join(' · ')}</span>
                 </button>
               ))}
             </div>

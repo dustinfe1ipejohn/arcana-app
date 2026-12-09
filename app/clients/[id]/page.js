@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { requireUser } from '../../../lib/auth.js';
-import { getClient } from '../../../lib/clients.js';
+import { getClient, listContacts } from '../../../lib/clients.js';
 import { CLIENT_TYPES, stageName } from '../../../lib/leads.js';
 import Nav from '../../Nav.js';
 import Msg from '../../Msg.js';
@@ -17,6 +17,7 @@ export default async function Client({ params, searchParams }) {
   if (!c) notFound();
   const F = ({ k, l, type = 'text' }) => <div><label className="meta" htmlFor={k}>{l}</label><input id={k} className="fi" name={k} type={type} defaultValue={c[k] || ''} /></div>;
   const box = await dropboxReady();
+  const people = await listContacts(c.id);
   const src = { quickbooks: 'QuickBooks', monday: 'Monday', both: 'QuickBooks + Monday', app: 'Added in the app' }[c.source];
   return (
     <>
@@ -63,6 +64,12 @@ export default async function Client({ params, searchParams }) {
               <button className="btn full" name="op" value="delete">Delete this client</button>
             </form>
           )}
+          <section className="box">
+            <div className="meta">People ({people.length + 1})</div>
+            <div style={{ fontSize: 14 }}><b style={{ fontWeight: 500 }}>{c.contact || c.name}</b> <span className="sub">· main contact</span></div>
+            {people.map((p) => <div key={p.id} style={{ fontSize: 14 }}><b style={{ fontWeight: 500 }}>{p.name}</b>{p.role ? <span className="sub"> · {p.role}</span> : null}<div className="sub">{[p.email, p.phone].filter(Boolean).join(' · ')}</div></div>)}
+            <div className="sub" style={{ fontSize: 12 }}>Add or remove people from the contact card on Clients.</div>
+          </section>
           <section className="box">
             <div className="meta">Inquiries ({c.inquiries.length})</div>
             {c.inquiries.length ? c.inquiries.map((i) => (
