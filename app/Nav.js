@@ -11,7 +11,7 @@ export default async function Nav({ who, active = 'leads' }) {
         <span title="Coming later">Dashboard</span>
         <a href="/leads" className={active === 'leads' ? 'on' : ''} aria-current={active === 'leads' ? 'page' : undefined}>Leads{n ? <span className="count">{n}</span> : null}</a>
         <span title="Coming later">Projects</span>
-        <span title="Coming later">Clients</span>
+        <a href="/clients" className={active === 'clients' ? 'on' : ''} aria-current={active === 'clients' ? 'page' : undefined}>Clients</a>
       </nav>
       <div className="me">
         <span>{today}</span>

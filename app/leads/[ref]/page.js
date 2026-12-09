@@ -47,6 +47,7 @@ export default async function Ticket({ params, searchParams }) {
         <div className="stack" style={{ gap: 20 }}>
           <section className="box">
             <h2 style={{ fontSize: 16 }}>Client</h2>
+            {r.client_id && <div className="sub" style={{ fontSize: 13 }}>Client record: <a href={`/clients/${r.client_id}`}>open in Clients</a></div>}
             <Kv rows={[['Name', r.name], ['Company', r.company], ['Phone', r.phone], ['Email', r.email], ['Client type', (r.client_type || '') + (r.tax_exempt ? ' · tax exempt' : '')], ['Came in by', `${r.source} · ${when(r.created_at)}${r.created_by ? ` · entered by ${r.created_by}` : ''}`]]} />
             <div className="sub" style={{ fontSize: 14 }}>
               {r.phone && <a href={`tel:${r.phone.replace(/[^\d+]/g, '')}`}>Call</a>}

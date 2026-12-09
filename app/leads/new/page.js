@@ -3,6 +3,8 @@ import { CLIENT_TYPES, SOURCES, defaultOwner } from '../../../lib/leads.js';
 import Nav from '../../Nav.js';
 import Msg from '../../Msg.js';
 import NewForm from './NewForm.js';
+import ClientPicker from './ClientPicker.js';
+import { getClient } from '../../../lib/clients.js';
 import { dropboxReady } from '../../../lib/dropbox.js';
 
 export const dynamic = 'force-dynamic';
@@ -12,6 +14,8 @@ export const metadata = { title: 'New inquiry · ARCANA' };
 export default async function NewLead({ searchParams }) {
   const sp = await searchParams;
   const who = await requireUser('/leads/new');
+  const pre = Number(sp.client) ? await getClient(Number(sp.client)) : null;
+  const initial = pre ? { id: pre.id, name: pre.name, company: pre.company, contact: pre.contact, email: pre.email, phone: pre.phone, address: pre.address, client_type: pre.client_type } : null;
   return (
     <>
       <Nav who={who} />
@@ -21,6 +25,7 @@ export default async function NewLead({ searchParams }) {
       <div className="pad"><Msg sp={sp} /></div>
       <NewForm canUpload={await dropboxReady()} owner={defaultOwner()}>
         <input type="hidden" name="op" value="create" /><input type="hidden" name="back" value="new" />
+        <ClientPicker initial={initial} />
         <div>
           <span className="meta" style={{ display: 'block', marginBottom: 6 }}>Came in by *</span>
           <div className="pills">
