@@ -2,6 +2,9 @@ import { requireUser } from '../../lib/auth.js';
 import { listClients } from '../../lib/clients.js';
 import Nav from '../Nav.js';
 import Msg from '../Msg.js';
+import { SelectAll, DeleteButton } from './Bulk.js';
+
+const st = (c) => (c.st120 ? (/^https?:\/\//.test(c.st120) ? <a href={c.st120.split(/[\s,]+/)[0]} target="_blank" rel="noreferrer">View</a> : 'On file') : c.tax_exempt ? 'Exempt · no form' : '—');
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Clients · ARCANA' };
@@ -37,31 +40,36 @@ export default async function Clients({ searchParams }) {
           </div>
         )}
         {rows.length > 0 && (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 760 }}>
+          <form method="post" action="/api/clients/commit" style={{ overflowX: 'auto' }}>
+            <input type="hidden" name="back" value={`/clients${review ? '?review=1' : ''}`} />
+            <div style={{ marginBottom: 10 }}><DeleteButton /></div>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 900 }}>
               <thead>
                 <tr className="meta" style={{ textAlign: 'left' }}>
-                  <th style={{ padding: '8px 10px 8px 0', fontWeight: 400 }}>Name</th><th style={{ padding: 8, fontWeight: 400 }}>Company</th>
-                  <th style={{ padding: 8, fontWeight: 400 }}>Phone</th><th style={{ padding: 8, fontWeight: 400 }}>Email</th><th style={{ padding: 8, fontWeight: 400 }}>From</th>
+                  <th style={{ padding: '8px 8px 8px 0', width: 28 }}><SelectAll /></th>
+                  {['Name', 'Company', 'Phone', 'Email', 'Type', 'ST-120', 'From'].map((h) => <th key={h} style={{ padding: 8, fontWeight: 400 }}>{h}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {rows.map((c) => (
                   <tr key={c.id} style={{ borderTop: '1px solid var(--line)', verticalAlign: 'top' }}>
-                    <td style={{ padding: '10px 10px 10px 0' }}>
+                    <td style={{ padding: '10px 8px 10px 0' }}><input type="checkbox" name="ids" value={c.id} aria-label={`Select ${c.name}`} /></td>
+                    <td style={{ padding: 8 }}>
                       <a href={`/clients/${c.id}`} style={{ fontWeight: 500, textDecoration: 'none' }}>{c.name}</a>
                       {c.review && <div style={{ marginTop: 4 }}><span className="badge nudge" style={{ whiteSpace: 'normal' }}>Check: {c.review}</span></div>}
                     </td>
-                    <td style={{ padding: 10 }}>{c.company || '—'}</td>
-                    <td style={{ padding: 10, whiteSpace: 'nowrap' }}>{c.phone || '—'}</td>
-                    <td style={{ padding: 10, overflowWrap: 'anywhere' }}>{c.email || '—'}</td>
-                    <td style={{ padding: 10 }}>{{ quickbooks: 'QuickBooks', monday: 'Monday', both: 'Both', app: 'App' }[c.source]}{c.n_inq ? <div className="sub">{c.n_inq} inquir{c.n_inq === 1 ? 'y' : 'ies'}</div> : null}</td>
+                    <td style={{ padding: 8 }}>{c.company || '—'}</td>
+                    <td style={{ padding: 8, whiteSpace: 'nowrap' }}>{c.phone || '—'}</td>
+                    <td style={{ padding: 8, overflowWrap: 'anywhere' }}>{c.email || '—'}</td>
+                    <td style={{ padding: 8 }}>{c.client_type || '—'}</td>
+                    <td style={{ padding: 8, whiteSpace: 'nowrap' }}>{st(c)}</td>
+                    <td style={{ padding: 8 }}>{{ quickbooks: 'QuickBooks', monday: 'Monday', both: 'Both', app: 'App' }[c.source]}{c.n_inq ? <div className="sub">{c.n_inq} inquir{c.n_inq === 1 ? 'y' : 'ies'}</div> : null}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {rows.length === 500 && <p className="sub">Showing the first 500. Search to narrow it down.</p>}
-          </div>
+          </form>
         )}
         {total > 0 && !rows.length && <p className="sub" style={{ fontSize: 14 }}>No clients match.</p>}
       </div>

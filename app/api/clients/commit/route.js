@@ -1,5 +1,5 @@
 import { currentUser } from '../../../../lib/auth.js';
-import { commitImport, updateClient } from '../../../../lib/clients.js';
+import { commitImport, updateClient, deleteClients } from '../../../../lib/clients.js';
 import { UserError } from '../../../../lib/leads.js';
 
 // Two kinds of posts: load a reviewed import, or change one client (save, mark reviewed, delete).
@@ -14,6 +14,12 @@ export async function POST(req) {
     if (importId) {
       const n = await commitImport(importId, who);
       return go('/clients', 'ok', `${n} clients loaded. The ones marked "Check" need a look.`);
+    }
+    if (f.get('op') === 'delete_many') {
+      const r = await deleteClients(f.getAll('ids'));
+      const back = String(f.get('back') || '/clients');
+      const safe = /^\/clients(\?[\w=&%.+-]*)?$/.test(back) ? back : '/clients';
+      return go(safe, 'ok', `${r.deleted} deleted.${r.kept.length ? ` Kept ${r.kept.join(', ')} (they have inquiries).` : ''}`);
     }
     if (clientId) {
       await updateClient(clientId, f);

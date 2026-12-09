@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { requireUser } from '../../../lib/auth.js';
 import { getClient } from '../../../lib/clients.js';
-import { stageName } from '../../../lib/leads.js';
+import { CLIENT_TYPES, stageName } from '../../../lib/leads.js';
 import Nav from '../../Nav.js';
 import Msg from '../../Msg.js';
 
@@ -28,6 +28,12 @@ export default async function Client({ params, searchParams }) {
           <input type="hidden" name="client_id" value={c.id} /><input type="hidden" name="op" value="save" />
           {c.review && <div className="msg err" style={{ marginTop: 0 }}>Check: {c.review}</div>}
           <div className="grid2"><F k="name" l="Name" /><F k="company" l="Company" /><F k="phone" l="Phone" /><F k="email" l="Email" type="email" /></div>
+          <div>
+            <span className="meta" style={{ display: 'block', marginBottom: 6 }}>Client type</span>
+            <div className="pills">{CLIENT_TYPES.map((t) => <label className="pill" key={t}><input type="radio" name="client_type" value={t} defaultChecked={c.client_type === t} /><span>{t}</span></label>)}</div>
+          </div>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}><input type="checkbox" name="tax_exempt" defaultChecked={c.tax_exempt} /> Sales-tax exempt</label>
+          <div style={{ fontSize: 14 }}><span className="meta">ST-120 </span>{c.st120 ? (/^https?:\/\//.test(c.st120) ? <a href={c.st120.split(/[\s,]+/)[0]} target="_blank" rel="noreferrer">View the form</a> : c.st120) : 'None on file'}</div>
           <div><button className="btn solid">Save</button></div>
           <div className="sub" style={{ fontSize: 13 }}>Changes here don't change QuickBooks.</div>
         </form>
@@ -37,7 +43,12 @@ export default async function Client({ params, searchParams }) {
               <input type="hidden" name="client_id" value={c.id} />
               <div className="meta">Flagged</div>
               <button className="btn full" name="op" value="reviewed">Looks fine — clear the flag</button>
-              {!c.inquiries.length && <button className="btn full" name="op" value="delete">It's a duplicate or not a client — delete</button>}
+            </form>
+          )}
+          {!c.inquiries.length && (
+            <form className="box" method="post" action="/api/clients/commit">
+              <input type="hidden" name="client_id" value={c.id} />
+              <button className="btn full" name="op" value="delete">Delete this client</button>
             </form>
           )}
           <section className="box">

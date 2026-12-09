@@ -72,9 +72,9 @@ export default async function Review({ params, searchParams }) {
         <section className="stack">
           <h2 style={{ fontSize: 16 }}>Everything that will load ({clients.length})</h2>
           <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 820 }}>
-            <thead><tr className="meta"><th style={th}>Name</th><th style={th}>Company</th><th style={th}>Phone</th><th style={th}>Email</th><th style={th}>From</th></tr></thead>
+            <thead><tr className="meta"><th style={th}>Name</th><th style={th}>Company</th><th style={th}>Phone</th><th style={th}>Email</th><th style={th}>Type</th><th style={th}>ST-120</th><th style={th}>From</th></tr></thead>
             <tbody>{clients.map((c, i) => (
-              <tr key={i}><td style={td}>{c.name}</td><td style={td}>{c.company || '—'}</td><td style={{ ...td, whiteSpace: 'nowrap' }}>{c.phone || '—'}</td><td style={{ ...td, overflowWrap: 'anywhere' }}>{c.email || '—'}</td><td style={td}>{src(c.source)}</td></tr>
+              <tr key={i}><td style={td}>{c.name}</td><td style={td}>{c.company || '—'}</td><td style={{ ...td, whiteSpace: 'nowrap' }}>{c.phone || '—'}</td><td style={{ ...td, overflowWrap: 'anywhere' }}>{c.email || '—'}</td><td style={td}>{c.client_type || '—'}</td><td style={td}>{c.st120 ? 'On file' : c.tax_exempt ? 'Exempt · no form' : '—'}</td><td style={td}>{src(c.source)}</td></tr>
             ))}</tbody>
           </table></div>
         </section>
