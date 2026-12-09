@@ -4,6 +4,8 @@ import Nav from '../Nav.js';
 import Msg from '../Msg.js';
 import { mondayConfigured, lastST120Report } from '../../lib/monday.js';
 import { st120Folder } from '../../lib/dropbox.js';
+import { gmailAccount, gmailConfigured } from '../../lib/gmail.js';
+import { clockConfigured } from '../../lib/migrate.js';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Settings · ARCANA' };
@@ -13,6 +15,7 @@ export default async function Settings({ searchParams }) {
   const who = await requireUser('/settings');
   const account = await dropboxAccount();
   const rep = await lastST120Report();
+  const gmail = await gmailAccount().catch(() => null);
   return (
     <>
       <Nav who={who} active="settings" />
@@ -33,6 +36,28 @@ export default async function Settings({ searchParams }) {
               <div><a className={`btn ${account ? '' : 'solid'}`} href="/api/dropbox/connect">{account ? 'Reconnect Dropbox' : 'Connect Dropbox'}</a></div>
             </>
           )}
+        </section>
+        <section className="box">
+          <div className="meta">Gmail</div>
+          {!gmailConfigured() ? (
+            <div className="sub" style={{ fontSize: 14 }}>Add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in Vercel (same values as arcana-clock), redeploy, then come back here.</div>
+          ) : (
+            <>
+              <div style={{ fontSize: 14 }}>
+                {gmail
+                  ? <>Connected to <b style={{ fontWeight: 500 }}>{gmail}</b>. Web-form inquiries email you both, and the client gets a confirmation.</>
+                  : <>Not connected yet. Until it is, web inquiries still land on the board, but nobody gets an email.</>}
+              </div>
+              <div><a className={`btn ${gmail ? '' : 'solid'}`} href="/api/gmail/connect">{gmail ? 'Reconnect Gmail' : 'Connect Gmail'}</a></div>
+            </>
+          )}
+        </section>
+        <section className="box">
+          <div className="meta">Old inquiries (arcana-clock)</div>
+          <div style={{ fontSize: 14 }}>Copies the inquiries that came in through the old form onto this board, keeping their numbers, stages and history, and links each to a client. Safe to run again.</div>
+          {!clockConfigured()
+            ? <div className="sub" style={{ fontSize: 14 }}>Add <code>CLOCK_DATABASE_URL</code> in Vercel (arcana-clock's <code>DATABASE_URL</code>), redeploy, then come back.</div>
+            : <form method="post" action="/api/migrate/clock"><button className="btn solid">Copy old inquiries</button></form>}
         </section>
         <section className="box">
           <div className="meta">ST-120s from Monday</div>
