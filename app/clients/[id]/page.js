@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { requireUser } from '../../../lib/auth.js';
 import { getClient } from '../../../lib/clients.js';
-import { CLIENT_TYPES, stageName } from '../../../lib/leads.js';
+import { stageName } from '../../../lib/leads.js';
 import Nav from '../../Nav.js';
 import Msg from '../../Msg.js';
 
@@ -27,12 +27,7 @@ export default async function Client({ params, searchParams }) {
         <form className="box" method="post" action="/api/clients/commit">
           <input type="hidden" name="client_id" value={c.id} /><input type="hidden" name="op" value="save" />
           {c.review && <div className="msg err" style={{ marginTop: 0 }}>Check: {c.review}</div>}
-          <div className="grid2"><F k="name" l="Name" /><F k="company" l="Company" /><F k="contact" l="Contact person" /><F k="email" l="Email" type="email" /><F k="phone" l="Phone" /><F k="address" l="Address" /></div>
-          <div>
-            <span className="meta" style={{ display: 'block', marginBottom: 6 }}>Client type</span>
-            <div className="pills">{CLIENT_TYPES.map((t) => <label className="pill" key={t}><input type="radio" name="client_type" value={t} defaultChecked={c.client_type === t} /><span>{t}</span></label>)}</div>
-          </div>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}><input type="checkbox" name="tax_exempt" defaultChecked={c.tax_exempt} /> Sales-tax exempt</label>
+          <div className="grid2"><F k="name" l="Name" /><F k="company" l="Company" /><F k="phone" l="Phone" /><F k="email" l="Email" type="email" /></div>
           <div><button className="btn solid">Save</button></div>
           <div className="sub" style={{ fontSize: 13 }}>Changes here don't change QuickBooks.</div>
         </form>

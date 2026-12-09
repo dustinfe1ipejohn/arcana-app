@@ -45,16 +45,16 @@ export default async function Review({ params, searchParams }) {
           <Stat n={flagged.length} l="to check after loading" />
         </div>
         <div className="sub" style={{ fontSize: 14, maxWidth: 820 }}>
-          QuickBooks wins on names, emails, phones and addresses. Monday adds client type, tax-exempt and "frequent". Rows matched
-          only by name are flagged. Nothing flagged is dropped: it's loaded with a "Check" note so you can fix or delete it from the Clients tab.
+          Project names, jobs listed under a customer, and entries with no email or phone are left out. Same-person duplicates are merged.
+          Anything still uncertain loads with a "Check" note, so you can fix or delete it from the Clients tab.
         </div>
 
         <section className="stack">
           <h2 style={{ fontSize: 16 }}>To check ({flagged.length})</h2>
           <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 700 }}>
-            <thead><tr className="meta"><th style={th}>Client</th><th style={th}>From</th><th style={th}>Why</th></tr></thead>
+            <thead><tr className="meta"><th style={th}>Name</th><th style={th}>Company</th><th style={th}>Phone</th><th style={th}>Email</th><th style={th}>Why</th></tr></thead>
             <tbody>{flagged.map((c, i) => (
-              <tr key={i}><td style={td}><b style={{ fontWeight: 500 }}>{c.name}</b><div className="sub">{[c.company, c.email, c.phone].filter(Boolean).join(' · ')}</div></td><td style={td}>{src(c.source)}</td><td style={td}>{c.review}</td></tr>
+              <tr key={i}><td style={td}><b style={{ fontWeight: 500 }}>{c.name}</b></td><td style={td}>{c.company || '—'}</td><td style={td}>{c.phone || '—'}</td><td style={{ ...td, overflowWrap: 'anywhere' }}>{c.email || '—'}</td><td style={td}>{c.review}</td></tr>
             ))}</tbody>
           </table></div>
         </section>
@@ -72,9 +72,9 @@ export default async function Review({ params, searchParams }) {
         <section className="stack">
           <h2 style={{ fontSize: 16 }}>Everything that will load ({clients.length})</h2>
           <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 820 }}>
-            <thead><tr className="meta"><th style={th}>Client</th><th style={th}>Email</th><th style={th}>Phone</th><th style={th}>Type</th><th style={th}>From</th></tr></thead>
+            <thead><tr className="meta"><th style={th}>Name</th><th style={th}>Company</th><th style={th}>Phone</th><th style={th}>Email</th><th style={th}>From</th></tr></thead>
             <tbody>{clients.map((c, i) => (
-              <tr key={i}><td style={td}>{c.name}{c.company ? <div className="sub">{c.company}</div> : null}</td><td style={{ ...td, overflowWrap: 'anywhere' }}>{c.email || '—'}</td><td style={td}>{c.phone || '—'}</td><td style={td}>{c.client_type || '—'}{c.tax_exempt ? ' · exempt' : ''}</td><td style={td}>{src(c.source)}</td></tr>
+              <tr key={i}><td style={td}>{c.name}</td><td style={td}>{c.company || '—'}</td><td style={{ ...td, whiteSpace: 'nowrap' }}>{c.phone || '—'}</td><td style={{ ...td, overflowWrap: 'anywhere' }}>{c.email || '—'}</td><td style={td}>{src(c.source)}</td></tr>
             ))}</tbody>
           </table></div>
         </section>

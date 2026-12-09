@@ -41,8 +41,8 @@ export default async function Clients({ searchParams }) {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 760 }}>
               <thead>
                 <tr className="meta" style={{ textAlign: 'left' }}>
-                  <th style={{ padding: '8px 10px 8px 0', fontWeight: 400 }}>Client</th><th style={{ padding: 8, fontWeight: 400 }}>Email</th>
-                  <th style={{ padding: 8, fontWeight: 400 }}>Phone</th><th style={{ padding: 8, fontWeight: 400 }}>Type</th><th style={{ padding: 8, fontWeight: 400 }}>Inquiries</th>
+                  <th style={{ padding: '8px 10px 8px 0', fontWeight: 400 }}>Name</th><th style={{ padding: 8, fontWeight: 400 }}>Company</th>
+                  <th style={{ padding: 8, fontWeight: 400 }}>Phone</th><th style={{ padding: 8, fontWeight: 400 }}>Email</th><th style={{ padding: 8, fontWeight: 400 }}>From</th>
                 </tr>
               </thead>
               <tbody>
@@ -50,13 +50,12 @@ export default async function Clients({ searchParams }) {
                   <tr key={c.id} style={{ borderTop: '1px solid var(--line)', verticalAlign: 'top' }}>
                     <td style={{ padding: '10px 10px 10px 0' }}>
                       <a href={`/clients/${c.id}`} style={{ fontWeight: 500, textDecoration: 'none' }}>{c.name}</a>
-                      {(c.company || c.contact) && <div className="sub">{[c.company, c.contact].filter(Boolean).join(' · ')}</div>}
                       {c.review && <div style={{ marginTop: 4 }}><span className="badge nudge" style={{ whiteSpace: 'normal' }}>Check: {c.review}</span></div>}
                     </td>
-                    <td style={{ padding: 10, overflowWrap: 'anywhere' }}>{c.email || '—'}</td>
+                    <td style={{ padding: 10 }}>{c.company || '—'}</td>
                     <td style={{ padding: 10, whiteSpace: 'nowrap' }}>{c.phone || '—'}</td>
-                    <td style={{ padding: 10 }}>{c.client_type || '—'}{c.tax_exempt ? <div className="sub">Tax exempt</div> : null}</td>
-                    <td style={{ padding: 10 }}>{c.n_inq || ''}</td>
+                    <td style={{ padding: 10, overflowWrap: 'anywhere' }}>{c.email || '—'}</td>
+                    <td style={{ padding: 10 }}>{{ quickbooks: 'QuickBooks', monday: 'Monday', both: 'Both', app: 'App' }[c.source]}{c.n_inq ? <div className="sub">{c.n_inq} inquir{c.n_inq === 1 ? 'y' : 'ies'}</div> : null}</td>
                   </tr>
                 ))}
               </tbody>
