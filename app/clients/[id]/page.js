@@ -4,6 +4,8 @@ import { getClient } from '../../../lib/clients.js';
 import { CLIENT_TYPES, stageName } from '../../../lib/leads.js';
 import Nav from '../../Nav.js';
 import Msg from '../../Msg.js';
+import UploadST120 from '../UploadST120.js';
+import { dropboxReady, st120Folder } from '../../../lib/dropbox.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +16,7 @@ export default async function Client({ params, searchParams }) {
   const c = await getClient(Number(id));
   if (!c) notFound();
   const F = ({ k, l, type = 'text' }) => <div><label className="meta" htmlFor={k}>{l}</label><input id={k} className="fi" name={k} type={type} defaultValue={c[k] || ''} /></div>;
+  const box = await dropboxReady();
   const src = { quickbooks: 'QuickBooks', monday: 'Monday', both: 'QuickBooks + Monday', app: 'Added in the app' }[c.source];
   return (
     <>
@@ -33,11 +36,20 @@ export default async function Client({ params, searchParams }) {
             <div className="pills">{CLIENT_TYPES.map((t) => <label className="pill" key={t}><input type="radio" name="client_type" value={t} defaultChecked={c.client_type === t} /><span>{t}</span></label>)}</div>
           </div>
           <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}><input type="checkbox" name="tax_exempt" defaultChecked={c.tax_exempt} /> Sales-tax exempt</label>
-          <div style={{ fontSize: 14 }}><span className="meta">ST-120 </span>{c.st120 ? (/^https?:\/\//.test(c.st120) ? <a href={c.st120.split(/[\s,]+/)[0]} target="_blank" rel="noreferrer">View the form</a> : c.st120) : 'None on file'}</div>
           <div><button className="btn solid">Save</button></div>
           <div className="sub" style={{ fontSize: 13 }}>Changes here don't change QuickBooks.</div>
         </form>
         <div className="stack" style={{ gap: 20 }}>
+          <section className="box">
+            <div className="meta">ST-120 (sales-tax exemption)</div>
+            <div style={{ fontSize: 14 }}>
+              {c.st120
+                ? (/^https?:\/\//.test(c.st120) ? <a href={c.st120.split(/[\s,]+/)[0]} target="_blank" rel="noreferrer">{c.st120.includes('dropbox.com') ? 'Open the form in Dropbox' : 'Open the form (Monday link)'}</a> : c.st120)
+                : 'None on file.'}
+            </div>
+            {box ? <UploadST120 clientId={c.id} has={!!c.st120} /> : <div className="sub" style={{ fontSize: 13 }}>Connect Dropbox in <a href="/settings">Settings</a> to upload forms.</div>}
+            <div className="sub" style={{ fontSize: 12 }}>Saved to {st120Folder().slice(1)} as "ST-120 - Client - date".</div>
+          </section>
           {c.review && (
             <form className="box" method="post" action="/api/clients/commit">
               <input type="hidden" name="client_id" value={c.id} />
