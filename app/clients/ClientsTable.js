@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { TYPE_COLORS, typeStyle } from './types.js';
 import { SelectAll, DeleteButton } from './Bulk.js';
 import UploadST120 from './UploadST120.js';
@@ -9,6 +9,15 @@ const SRC = { quickbooks: 'QuickBooks', monday: 'Monday', both: 'Both', app: 'Ap
 const STAGE = { new: 'New', talk: 'In discussion', quote: 'Ready to quote', sent: 'Proposal sent', won: 'Won', lost: 'Not a fit' };
 const save = (id, patch) => fetch('/api/clients/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, patch }) })
   .then((r) => r.json()).catch(() => ({ ok: false, error: 'No connection. Try again.' }));
+const BIZ = /\b(inc|llc|ltd|corp|co|company|group|studios?|gallery|galleries|galerie|design|designs|architects?|architecture|foundation|institute|museum|realty|gmbh|pllc|dpc|pc|associates|partners|hotel|fund|projects?|interiors|construction|contracting|agency|works|fabrication|nyc|bk)\b\.?/i;
+const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// company: a business record (has people, sounds like a business, or is its own company); member: a person whose
+// company is filled in; individual: everyone else. A manual choice on the card (kind) wins.
+const kindOf = (c) => {
+  if (c.kind === 'individual') return c.company && norm(c.company) !== norm(c.name) ? 'member' : 'individual';
+  if (c.kind === 'company' || c.n_people > 0 || BIZ.test(c.name) || (c.company && norm(c.company) === norm(c.name))) return 'company';
+  return c.company ? 'member' : 'individual';
+};
 const stLink = (c) => (/^https?:\/\//.test(c.st120 || '') ? c.st120.split(/[\s,]+/)[0] : null);
 
 // Type: a colored pill that is also a dropdown.
@@ -22,7 +31,7 @@ function TypePick({ c, onSaved, onErr }) {
   );
 }
 
-export default function ClientsTable({ rows: initial, back, dropbox }) {
+export default function ClientsTable({ rows: initial, contacts = [], back, dropbox }) {
   const [rows, setRows] = useState(initial);
   const [sel, setSel] = useState(null);
   const [edit, setEdit] = useState(null); // { id, name, company, phone, email }
@@ -65,6 +74,61 @@ export default function ClientsTable({ rows: initial, back, dropbox }) {
   const keys = (e) => { if (e.key === 'Enter') { e.preventDefault(); saveEdit(); } if (e.key === 'Escape') setEdit(null); };
   const cell = (k, w) => <input className="fi tight" value={edit[k] || ''} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} onKeyDown={keys} style={{ minWidth: w }} aria-label={k} />;
 
+  // Companies (with their people underneath), then individuals. Active ones first in each.
+  const { groups, solo } = useMemo(() => {
+    const byKey = new Map();
+    const solo = [];
+    const g = (key, title) => { if (!byKey.has(key)) byKey.set(key, { key, title, head: null, members: [], people: [] }); return byKey.get(key); };
+    for (const c of rows) {
+      const k = kindOf(c);
+      if (k === 'company') { const grp = g(norm(c.name), c.name); if (!grp.head) grp.head = c; else grp.members.push(c); }
+      else if (k === 'member') g(norm(c.company), c.company).members.push(c);
+      else solo.push(c);
+    }
+    const byClient = new Map();
+    for (const p of contacts) { if (!byClient.has(p.client_id)) byClient.set(p.client_id, []); byClient.get(p.client_id).push(p); }
+    const groups = [...byKey.values()].map((x) => ({
+      ...x, people: x.head ? byClient.get(x.head.id) || [] : [],
+      open: [x.head, ...x.members].some((c) => c && c.n_open > 0),
+    }));
+    const order = (a, b, ta, tb) => (b.open - a.open) || ta.localeCompare(tb);
+    groups.sort((a, b) => order(a, b, a.title.toLowerCase(), b.title.toLowerCase()));
+    solo.sort((a, b) => ((b.n_open > 0) - (a.n_open > 0)) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+    return { groups, solo };
+  }, [rows, contacts]);
+
+  const row = (c, where) => (edit?.id === c.id ? (
+    <tr key={c.id} className="on">
+      <td />
+      <td>
+        {cell('name', 120)}
+        <div style={{ marginTop: 4 }}>{cell('company', 120)}</div>
+        <div style={{ marginTop: 4, whiteSpace: 'nowrap' }}>
+          <button type="button" className="btn tight solid" onClick={saveEdit}>Save</button>{' '}
+          <button type="button" className="btn tight" onClick={() => setEdit(null)}>Cancel</button>
+        </div>
+      </td>
+      <td><TypePick c={c} onSaved={put} onErr={setErr} /></td>
+      <td>{cell('email', 150)}</td>
+      <td>{cell('phone', 100)}</td>
+    </tr>
+  ) : (
+    <tr key={c.id} className={`${c.id === sel ? 'on' : ''} ${where === 'head' ? 'ct-headrow' : ''} ${where === 'sub' ? 'ct-subrow' : ''}`}>
+      <td><input type="checkbox" name="ids" value={c.id} aria-label={`Select ${c.name}`} /></td>
+      <td className={where === 'sub' ? 'ct-indent' : ''}>
+        {c.n_open > 0 && <span className="ct-live" title={`${c.n_open} open inquir${c.n_open === 1 ? 'y' : 'ies'}`} />}
+        <button type="button" className={`ct-name ${where === 'head' ? 'ct-cname' : ''}`} onClick={() => setSel(c.id === sel ? null : c.id)}
+          onDoubleClick={() => { setSel(c.id); setEdit({ id: c.id, name: c.name, company: c.company, phone: c.phone, email: c.email }); }}>
+          {c.name}
+        </button>
+        {c.review && <span className="ct-flag" title={c.review}>check</span>}
+      </td>
+      <td><TypePick c={c} onSaved={put} onErr={setErr} /></td>
+      <td className="mute wrap">{c.email || ''}</td>
+      <td className="nowrap">{c.phone || ''}</td>
+    </tr>
+  ));
+
   return (
     <div className="ct-wrap">
       <form method="post" action="/api/clients/commit" className="ct-main">
@@ -80,38 +144,29 @@ export default function ClientsTable({ rows: initial, back, dropbox }) {
               <tr><th style={{ width: 24 }}><SelectAll /></th><th>Name</th><th>Type</th><th>Email</th><th>Phone</th></tr>
             </thead>
             <tbody>
-              {rows.map((c) => (edit?.id === c.id ? (
-                <tr key={c.id} className="on">
-                  <td />
-                  <td>
-                    {cell('name', 120)}
-                    <div style={{ marginTop: 4 }}>{cell('company', 120)}</div>
-                    <div style={{ marginTop: 4, whiteSpace: 'nowrap' }}>
-                      <button type="button" className="btn tight solid" onClick={saveEdit}>Save</button>{' '}
-                      <button type="button" className="btn tight" onClick={() => setEdit(null)}>Cancel</button>
-                    </div>
-                  </td>
-                  <td><TypePick c={c} onSaved={put} onErr={setErr} /></td>
-                  <td>{cell('email', 150)}</td>
-                  <td>{cell('phone', 100)}</td>
-                </tr>
-              ) : (
-                <tr key={c.id} className={c.id === sel ? 'on' : ''}>
-                  <td><input type="checkbox" name="ids" value={c.id} aria-label={`Select ${c.name}`} /></td>
-                  <td>
-                    {c.n_open > 0 && <span className="ct-live" title={`${c.n_open} open inquir${c.n_open === 1 ? 'y' : 'ies'}`} />}
-                    <button type="button" className="ct-name" onClick={() => setSel(c.id === sel ? null : c.id)}
-                      onDoubleClick={() => { setSel(c.id); setEdit({ id: c.id, name: c.name, company: c.company, phone: c.phone, email: c.email }); }}>
-                      {c.name}
-                    </button>
-                    {c.n_people > 0 && <span className="ct-people" title={`${c.n_people + 1} people`}>+{c.n_people}</span>}
-                    {c.review && <span className="ct-flag" title={c.review}>check</span>}
-                  </td>
-                  <td><TypePick c={c} onSaved={put} onErr={setErr} /></td>
-                  <td className="mute wrap">{c.email || ''}</td>
-                  <td className="nowrap">{c.phone || ''}</td>
-                </tr>
-              )))}
+              {groups.length > 0 && <tr className="ct-sec"><td colSpan={5}>Companies <span>{groups.length}</span></td></tr>}
+              {groups.map((g) => (
+                <Fragment key={g.key}>
+                  {g.head ? row(g.head, 'head') : (
+                    <tr className="ct-ghead"><td /><td colSpan={4}><span className="ct-gname">{g.title}</span></td></tr>
+                  )}
+                  {g.members.map((c) => row(c, 'sub'))}
+                  {g.people.map((p) => (
+                    <tr key={`p${p.id}`} className={`ct-subrow ${g.head && g.head.id === sel ? 'on' : ''}`}>
+                      <td />
+                      <td className="ct-indent">
+                        <button type="button" className="ct-name ct-pname" onClick={() => g.head && setSel(g.head.id)}>{p.name}</button>
+                        {p.role && <span className="sub"> · {p.role}</span>}
+                      </td>
+                      <td />
+                      <td className="mute wrap">{p.email || ''}</td>
+                      <td className="nowrap">{p.phone || ''}</td>
+                    </tr>
+                  ))}
+                </Fragment>
+              ))}
+              {solo.length > 0 && <tr className="ct-sec"><td colSpan={5}>Individuals <span>{solo.length}</span></td></tr>}
+              {solo.map((c) => row(c, 'solo'))}
             </tbody>
           </table>
         </div>
@@ -133,7 +188,16 @@ export default function ClientsTable({ rows: initial, back, dropbox }) {
             </div>
             <button type="button" aria-label="Close" onClick={() => setSel(null)} style={{ border: 0, background: 'none', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>×</button>
           </div>
-          <TypePick c={cur} onSaved={put} onErr={setErr} />
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <TypePick c={cur} onSaved={put} onErr={setErr} />
+            <span className="sub" style={{ fontSize: 12 }}>List as</span>
+            {['company', 'individual'].map((k) => (
+              <button key={k} type="button" className={`btn tight ${(kindOf(cur) === 'company') === (k === 'company') ? 'solid' : ''}`} style={{ minHeight: 26, fontSize: 12 }}
+                onClick={async () => { const r = await save(cur.id, { kind: k }); r.ok ? put(r.client) : setErr(r.error); }}>
+                {k === 'company' ? 'Company' : 'Person'}
+              </button>
+            ))}
+          </div>
           {cur.review && <div className="msg err" style={{ margin: 0, fontSize: 12 }}>Check: {cur.review}</div>}
           <dl className="ct-kv">
             <dt>Phone</dt><dd>{cur.phone ? <a href={`tel:${cur.phone.replace(/[^\d+]/g, '')}`}>{cur.phone}</a> : '—'}</dd>

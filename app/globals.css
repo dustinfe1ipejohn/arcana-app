@@ -157,3 +157,14 @@ label.meta { display: block; margin-bottom: 6px; }
 .ct-card .ct-inq { font-size: 14px; }
 .ct td.wrap { max-width: 200px; }
 @media (max-width: 900px) { .ct-main { flex: 1 1 auto; max-width: none; } .ct-card { max-height: none; } }
+/* Clients grouped: Companies (people underneath), then Individuals */
+.ct tr.ct-sec td { background: none !important; padding: 18px 2px 6px; border-bottom: 1px solid var(--ink); font: 500 12px/1 'DM Sans', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); }
+.ct tr.ct-sec td span { color: var(--mute); font-weight: 400; margin-left: 6px; }
+.ct tr.ct-sec:first-child td { padding-top: 6px; }
+.ct-cname { font-weight: 600; }
+.ct tr.ct-ghead td { color: var(--ink2); }
+.ct-gname { font-weight: 600; font-size: 13px; }
+.ct td.ct-indent { padding-left: 24px; position: relative; }
+.ct td.ct-indent::before { content: ''; position: absolute; left: 11px; top: 0; bottom: 50%; width: 8px; border-left: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+.ct tr.ct-subrow td { border-bottom-color: #EFEDEA; }
+.ct-pname { font-weight: 400; }

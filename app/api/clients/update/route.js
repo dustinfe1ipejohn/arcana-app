@@ -18,6 +18,7 @@ export async function POST(req) {
     if (v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return Response.json({ ok: false, error: "That email doesn't look right." }, { status: 400 });
     sets.push('email'); vals.push(v);
   }
+  if ('kind' in p) { sets.push('kind'); vals.push(['company', 'individual'].includes(p.kind) ? p.kind : null); }
   if ('client_type' in p) { sets.push('client_type'); vals.push(CLIENT_TYPES.includes(p.client_type) ? p.client_type : null); }
   if (!id || !sets.length) return Response.json({ ok: false, error: 'Nothing to save.' }, { status: 400 });
   const { rows } = await query(
