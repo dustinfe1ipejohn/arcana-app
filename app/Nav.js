@@ -15,6 +15,7 @@ export default async function Nav({ who, active = 'leads' }) {
       </nav>
       <div className="me">
         <span>{today}</span>
+        <a href="/settings" style={{ color: active === 'settings' ? '#fff' : '#CFCCC7', fontSize: 13 }}>Settings</a>
         <span className="av" aria-label={`Signed in as ${who}`}>{who.slice(0, 2).toUpperCase()}</span>
         <form method="post" action="/api/logout"><button>Sign out</button></form>
       </div>

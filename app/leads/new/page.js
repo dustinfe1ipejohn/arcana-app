@@ -2,6 +2,8 @@ import { requireUser } from '../../../lib/auth.js';
 import { CLIENT_TYPES, SOURCES, defaultOwner } from '../../../lib/leads.js';
 import Nav from '../../Nav.js';
 import Msg from '../../Msg.js';
+import NewForm from './NewForm.js';
+import { dropboxReady } from '../../../lib/dropbox.js';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'New inquiry · ARCANA' };
@@ -17,7 +19,7 @@ export default async function NewLead({ searchParams }) {
         <div className="title"><div className="sub"><a href="/leads">← Board</a></div><h1>New inquiry</h1></div>
       </div>
       <div className="pad"><Msg sp={sp} /></div>
-      <form className="form pad" method="post" action="/api/leads">
+      <NewForm canUpload={await dropboxReady()} owner={defaultOwner()}>
         <input type="hidden" name="op" value="create" /><input type="hidden" name="back" value="new" />
         <div>
           <span className="meta" style={{ display: 'block', marginBottom: 6 }}>Came in by *</span>
@@ -43,11 +45,7 @@ export default async function NewLead({ searchParams }) {
         </div>
         <div><label className="meta" htmlFor="ad">Project address</label><input id="ad" className="fi" name="address" autoComplete="off" /></div>
         <div><label className="meta" htmlFor="sc">Details</label><textarea id="sc" className="fi" name="scope" placeholder="Anything they said that matters" /></div>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <button className="btn solid">Create inquiry</button>
-          <span className="sub" style={{ fontSize: 13 }}>Callback goes to {defaultOwner()} with a 24-hour clock. You can change it on the ticket.</span>
-        </div>
-      </form>
+      </NewForm>
     </>
   );
 }

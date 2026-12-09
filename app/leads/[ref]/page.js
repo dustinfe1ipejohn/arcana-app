@@ -5,6 +5,8 @@ import { getLead, clock, stageName } from '../../../lib/leads.js';
 import Nav from '../../Nav.js';
 import Msg from '../../Msg.js';
 import Actions from '../Actions.js';
+import AddFiles from '../AddFiles.js';
+import { dropboxReady, thumbnails } from '../../../lib/dropbox.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +25,11 @@ export default async function Ticket({ params, searchParams }) {
   if (!r) notFound();
   const c = clock(r);
   const open = ['new', 'talk', 'quote', 'sent'].includes(r.stage);
+  const box = await dropboxReady();
+  const thumbs = box && r.dropbox_folder && r.file_names.length
+    ? await thumbnails(`${r.dropbox_folder}/01_Intake`, r.file_names.map((name) => ({ name })), 'w256h256').catch(() => [])
+    : [];
+  const shown = new Set(thumbs.map((t) => t.name));
 
   return (
     <>
@@ -52,9 +59,23 @@ export default async function Ticket({ params, searchParams }) {
             <Kv rows={[['Project', r.project_name], ['Address', r.address], ['Needed by', day(r.needed_by)], ['What they need', r.scope]]} />
           </section>
           <section className="box">
-            <h2 style={{ fontSize: 16 }}>Files</h2>
-            {r.dropbox_url ? <a href={r.dropbox_url} target="_blank" rel="noreferrer">Open the Dropbox folder</a> : <div className="sub" style={{ fontSize: 14 }}>No files on this inquiry yet.</div>}
-            {r.file_names.length > 0 && <div className="sub" style={{ fontSize: 13 }}>{r.file_names.join(' · ')}</div>}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+              <h2 style={{ fontSize: 16 }}>Files ({r.file_names.length})</h2>
+              {r.dropbox_url && <a href={r.dropbox_url} target="_blank" rel="noreferrer" style={{ fontSize: 13 }}>Open the Dropbox folder</a>}
+            </div>
+            {thumbs.length > 0 && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 10 }}>
+                {thumbs.map((t) => (
+                  <figure key={t.name} style={{ margin: 0 }}>
+                    <img src={`data:image/jpeg;base64,${t.data.toString('base64')}`} alt={t.name} style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover', borderRadius: 2, background: 'var(--wash2)', display: 'block' }} />
+                    <figcaption className="sub" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 4 }}>{t.name}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
+            {r.file_names.filter((n) => !shown.has(n)).length > 0 && <div className="sub" style={{ fontSize: 13 }}>{r.file_names.filter((n) => !shown.has(n)).join(' · ')}</div>}
+            {!r.file_names.length && <div className="sub" style={{ fontSize: 14 }}>No files yet.</div>}
+            {box ? <AddFiles refId={r.ref} /> : <div className="sub" style={{ fontSize: 13 }}>Connect Dropbox in <a href="/settings">Settings</a> to add files.</div>}
           </section>
         </div>
 
