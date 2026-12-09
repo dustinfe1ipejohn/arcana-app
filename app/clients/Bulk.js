@@ -5,7 +5,7 @@ export function SelectAll() {
 }
 export function DeleteButton() {
   return (
-    <button className="btn" name="op" value="delete_many" onClick={(e) => {
+    <button className="btn tight" name="op" value="delete_many" onClick={(e) => {
       const n = document.querySelectorAll('input[name="ids"]:checked').length;
       if (!n) { e.preventDefault(); alert('Tick the clients to delete first.'); return; }
       if (!confirm(`Delete ${n} client${n === 1 ? '' : 's'}? This can't be undone. Clients with inquiries are kept.`)) e.preventDefault();

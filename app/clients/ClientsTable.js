@@ -1,0 +1,139 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { TYPE_COLORS, typeStyle } from './types.js';
+import { SelectAll, DeleteButton } from './Bulk.js';
+import UploadST120 from './UploadST120.js';
+
+const TYPES = Object.keys(TYPE_COLORS);
+const SRC = { quickbooks: 'QuickBooks', monday: 'Monday', both: 'Both', app: 'App' };
+const STAGE = { new: 'New', talk: 'In discussion', quote: 'Ready to quote', sent: 'Proposal sent', won: 'Won', lost: 'Not a fit' };
+const save = (id, patch) => fetch('/api/clients/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, patch }) })
+  .then((r) => r.json()).catch(() => ({ ok: false, error: 'No connection. Try again.' }));
+const stLink = (c) => (/^https?:\/\//.test(c.st120 || '') ? c.st120.split(/[\s,]+/)[0] : null);
+
+// Type: a colored pill that is also a dropdown.
+function TypePick({ c, onSaved, onErr }) {
+  return (
+    <select className="tpill" value={c.client_type || ''} style={typeStyle(c.client_type)} aria-label={`Client type for ${c.name}`}
+      onChange={async (e) => { const r = await save(c.id, { client_type: e.target.value }); r.ok ? onSaved(r.client) : onErr(r.error); }}>
+      <option value="">— Type</option>
+      {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+    </select>
+  );
+}
+
+export default function ClientsTable({ rows: initial, back, dropbox }) {
+  const [rows, setRows] = useState(initial);
+  const [sel, setSel] = useState(null);
+  const [edit, setEdit] = useState(null); // { id, name, company, phone, email }
+  const [err, setErr] = useState('');
+  const [inq, setInq] = useState(null);
+  useEffect(() => setRows(initial), [initial]);
+  const put = (c) => setRows((rs) => rs.map((r) => (r.id === c.id ? { ...r, ...c } : r)));
+  const cur = rows.find((r) => r.id === sel);
+
+  useEffect(() => {
+    setInq(null);
+    if (!sel) return;
+    fetch(`/api/clients/card?id=${sel}`).then((r) => r.json()).then((j) => setInq(j.inquiries || [])).catch(() => setInq([]));
+  }, [sel]);
+
+  async function saveEdit() {
+    const { id, ...patch } = edit;
+    const r = await save(id, patch);
+    if (!r.ok) { setErr(r.error); return; }
+    put(r.client); setEdit(null); setErr('');
+  }
+  const keys = (e) => { if (e.key === 'Enter') { e.preventDefault(); saveEdit(); } if (e.key === 'Escape') setEdit(null); };
+  const cell = (k, w) => <input className="fi tight" value={edit[k] || ''} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} onKeyDown={keys} style={{ minWidth: w }} aria-label={k} />;
+
+  return (
+    <div className="ct-wrap">
+      <form method="post" action="/api/clients/commit" className="ct-main">
+        <input type="hidden" name="back" value={back} />
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 8 }}>
+          <DeleteButton />
+          <span className="sub">Click a name for the contact card · double-click to edit</span>
+        </div>
+        {err && <div className="msg err" style={{ margin: '0 0 8px' }}>{err}</div>}
+        <div style={{ overflowX: 'auto' }}>
+          <table className="ct">
+            <thead>
+              <tr><th style={{ width: 24 }}><SelectAll /></th><th>Name</th><th>Type</th><th>Company</th><th>Phone</th><th>Email</th><th>ST-120</th><th>From</th></tr>
+            </thead>
+            <tbody>
+              {rows.map((c) => (edit?.id === c.id ? (
+                <tr key={c.id} className="on">
+                  <td />
+                  <td>{cell('name', 140)}</td>
+                  <td><TypePick c={c} onSaved={put} onErr={setErr} /></td>
+                  <td>{cell('company', 120)}</td>
+                  <td>{cell('phone', 110)}</td>
+                  <td>{cell('email', 170)}</td>
+                  <td colSpan={2} style={{ whiteSpace: 'nowrap' }}>
+                    <button type="button" className="btn tight solid" onClick={saveEdit}>Save</button>{' '}
+                    <button type="button" className="btn tight" onClick={() => setEdit(null)}>Cancel</button>
+                  </td>
+                </tr>
+              ) : (
+                <tr key={c.id} className={c.id === sel ? 'on' : ''}>
+                  <td><input type="checkbox" name="ids" value={c.id} aria-label={`Select ${c.name}`} /></td>
+                  <td>
+                    <button type="button" className="ct-name" onClick={() => setSel(c.id === sel ? null : c.id)}
+                      onDoubleClick={() => { setSel(c.id); setEdit({ id: c.id, name: c.name, company: c.company, phone: c.phone, email: c.email }); }}>
+                      {c.name}
+                    </button>
+                    {c.review && <span className="ct-flag" title={c.review}>check</span>}
+                  </td>
+                  <td><TypePick c={c} onSaved={put} onErr={setErr} /></td>
+                  <td className="mute">{c.company || ''}</td>
+                  <td className="nowrap">{c.phone || ''}</td>
+                  <td className="mute wrap">{c.email || ''}</td>
+                  <td className="nowrap">{stLink(c) ? <a href={stLink(c)} target="_blank" rel="noreferrer">View</a> : c.st120 ? 'On file' : c.tax_exempt ? <span className="mute">Exempt</span> : ''}</td>
+                  <td className="mute">{SRC[c.source]}</td>
+                </tr>
+              )))}
+            </tbody>
+          </table>
+        </div>
+      </form>
+
+      {cur && (
+        <aside className="ct-card" aria-label={`${cur.name} contact card`}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
+            <div>
+              <div style={{ fontSize: 18, fontWeight: 500, lineHeight: 1.25 }}>{cur.name}</div>
+              {cur.company && <div className="sub" style={{ fontSize: 13 }}>{cur.company}</div>}
+            </div>
+            <button type="button" aria-label="Close" onClick={() => setSel(null)} style={{ border: 0, background: 'none', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>×</button>
+          </div>
+          <TypePick c={cur} onSaved={put} onErr={setErr} />
+          {cur.review && <div className="msg err" style={{ margin: 0, fontSize: 12 }}>Check: {cur.review}</div>}
+          <dl className="ct-kv">
+            <dt>Phone</dt><dd>{cur.phone ? <a href={`tel:${cur.phone.replace(/[^\d+]/g, '')}`}>{cur.phone}</a> : '—'}</dd>
+            <dt>Email</dt><dd>{cur.email ? <a href={`mailto:${cur.email}`}>{cur.email}</a> : '—'}</dd>
+            <dt>ST-120</dt><dd>{stLink(cur) ? <a href={stLink(cur)} target="_blank" rel="noreferrer">Open</a> : cur.tax_exempt ? 'Exempt, no form' : 'None'}</dd>
+            <dt>From</dt><dd>{SRC[cur.source]}</dd>
+          </dl>
+          <div className="stack" style={{ gap: 6 }}>
+            <a className="btn tight solid full" href={`/leads/new?client=${cur.id}`}>+ New inquiry</a>
+            <button type="button" className="btn tight full" disabled title="Coming with the proposal builder" style={{ opacity: 0.45, cursor: 'default' }}>Create proposal</button>
+            <button type="button" className="btn tight full" onClick={() => setEdit({ id: cur.id, name: cur.name, company: cur.company, phone: cur.phone, email: cur.email })}>Edit</button>
+            {dropbox && <UploadST120 clientId={cur.id} has={!!cur.st120} />}
+            <a className="sub" href={`/clients/${cur.id}`} style={{ fontSize: 12 }}>Full page</a>
+          </div>
+          <dl className="ct-kv" style={{ opacity: 0.55 }} title="These fill in once QuickBooks and Projects are connected">
+            <dt>Balance</dt><dd>Links when QuickBooks is connected</dd>
+            <dt>Projects</dt><dd>Active jobs show here once Projects is built</dd>
+          </dl>
+          <div>
+            <div className="meta" style={{ marginBottom: 6 }}>Inquiries</div>
+            {inq == null ? <div className="sub">Loading…</div> : inq.length ? inq.map((i) => (
+              <a key={i.ref} href={`/leads/${i.ref}`} className="ct-inq"><span className="sub">{i.ref} · {STAGE[i.stage]}</span><span>{i.project_name}</span></a>
+            )) : <div className="sub">None yet.</div>}
+          </div>
+        </aside>
+      )}
+    </div>
+  );
+}
