@@ -2,6 +2,8 @@ import { requireUser } from '../../lib/auth.js';
 import { dropboxAccount, dropboxConfigured, inquiryRoot } from '../../lib/dropbox.js';
 import Nav from '../Nav.js';
 import Msg from '../Msg.js';
+import { mondayConfigured, lastST120Report } from '../../lib/monday.js';
+import { st120Folder } from '../../lib/dropbox.js';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Settings · ARCANA' };
@@ -10,6 +12,7 @@ export default async function Settings({ searchParams }) {
   const sp = await searchParams;
   const who = await requireUser('/settings');
   const account = await dropboxAccount();
+  const rep = await lastST120Report();
   return (
     <>
       <Nav who={who} active="settings" />
@@ -29,6 +32,19 @@ export default async function Settings({ searchParams }) {
               </div>
               <div><a className={`btn ${account ? '' : 'solid'}`} href="/api/dropbox/connect">{account ? 'Reconnect Dropbox' : 'Connect Dropbox'}</a></div>
             </>
+          )}
+        </section>
+        <section className="box">
+          <div className="meta">ST-120s from Monday</div>
+          <div style={{ fontSize: 14 }}>Copies every form in the ST-120 column of Monday's Customers board into <b style={{ fontWeight: 500 }}>{st120Folder().slice(1)}</b>, renamed "ST-120 - Client - date", and links each one to its client. Safe to run again.</div>
+          {!mondayConfigured()
+            ? <div className="sub" style={{ fontSize: 14 }}>Add <code>MONDAY_API_TOKEN</code> in Vercel (copy it from arcana-clock), redeploy, then come back.</div>
+            : <form method="post" action="/api/monday/st120"><button className="btn solid">Move ST-120s from Monday</button></form>}
+          {rep && (
+            <div className="stack" style={{ gap: 4 }}>
+              <div className="sub">Last run {new Date(rep.at).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · {rep.found} customers with forms</div>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>{rep.report.map((x, i) => <li key={i}><b style={{ fontWeight: 500 }}>{x.name}</b>: {x.result}</li>)}</ul>
+            </div>
           )}
         </section>
       </div>
