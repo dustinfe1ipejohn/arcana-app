@@ -128,7 +128,7 @@ export default function ClientsTable({ rows: initial, back, dropbox }) {
         <aside className="ct-card" aria-label={`${cur.name} contact card`}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
             <div>
-              <div style={{ fontSize: 18, fontWeight: 500, lineHeight: 1.25 }}>{cur.name}</div>
+              <div style={{ fontSize: 22, fontWeight: 500, lineHeight: 1.2 }}>{cur.name}</div>
               {cur.company && <div className="sub" style={{ fontSize: 13 }}>{cur.company}</div>}
             </div>
             <button type="button" aria-label="Close" onClick={() => setSel(null)} style={{ border: 0, background: 'none', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>×</button>
@@ -141,12 +141,12 @@ export default function ClientsTable({ rows: initial, back, dropbox }) {
             <dt>ST-120</dt><dd>{stLink(cur) ? <a href={stLink(cur)} target="_blank" rel="noreferrer">Open</a> : cur.tax_exempt ? 'Exempt, no form' : 'None'}</dd>
             <dt>From</dt><dd>{SRC[cur.source]}</dd>
           </dl>
-          <div className="stack" style={{ gap: 6 }}>
-            <a className="btn tight solid full" href={`/leads/new?client=${cur.id}`}>+ New inquiry</a>
-            <button type="button" className="btn tight full" disabled title="Coming with the proposal builder" style={{ opacity: 0.45, cursor: 'default' }}>Create proposal</button>
-            <button type="button" className="btn tight full" onClick={() => setEdit({ id: cur.id, name: cur.name, company: cur.company, phone: cur.phone, email: cur.email })}>Edit</button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            <a className="btn tight solid" href={`/leads/new?client=${cur.id}`}>+ New inquiry</a>
+            <button type="button" className="btn tight" disabled title="Coming with the proposal builder" style={{ opacity: 0.45, cursor: 'default' }}>Create proposal</button>
+            <button type="button" className="btn tight" onClick={() => setEdit({ id: cur.id, name: cur.name, company: cur.company, phone: cur.phone, email: cur.email })}>Edit</button>
             {dropbox && <UploadST120 clientId={cur.id} has={!!cur.st120} />}
-            <a className="sub" href={`/clients/${cur.id}`} style={{ fontSize: 12 }}>Full page</a>
+            <a className="sub" href={`/clients/${cur.id}`} style={{ fontSize: 12, marginLeft: 4 }}>Full page</a>
           </div>
           <div>
             <div className="meta" style={{ marginBottom: 6 }}>People</div>

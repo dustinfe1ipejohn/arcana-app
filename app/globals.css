@@ -148,3 +148,12 @@ label.meta { display: block; margin-bottom: 6px; }
 .ct td.wrap { max-width: 220px; }
 .ct-card.ct-empty { background: var(--wash); border-style: dashed; }
 .ct-live { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #3BA55C; margin-right: 6px; vertical-align: 1px; }
+/* Clients: table takes half the width, the contact card the other half */
+.ct-wrap { gap: 20px; }
+.ct-main { flex: 0 0 50%; max-width: 50%; }
+.ct-card { flex: 1 1 0; width: auto; min-width: 0; padding: 20px 22px; gap: 14px; max-height: calc(100vh - 24px); overflow-y: auto; }
+.ct-card .ct-kv { grid-template-columns: 70px 1fr; font-size: 14px; }
+.ct-card .ct-person { font-size: 14px; }
+.ct-card .ct-inq { font-size: 14px; }
+.ct td.wrap { max-width: 200px; }
+@media (max-width: 900px) { .ct-main { flex: 1 1 auto; max-width: none; } .ct-card { max-height: none; } }
