@@ -223,3 +223,23 @@ label.meta { display: block; margin-bottom: 6px; }
 .ct td:nth-child(2) { white-space: nowrap; }
 .ct th.ct-c-name { width: 39%; } .ct th.ct-c-email { width: 20%; } .ct th.ct-c-phone { width: 12%; } .ct th.ct-c-tags { width: 12%; } .ct th.ct-c-notes { width: 17%; }
 .ct td .tpill-ro { max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+/* Inquiries board: half board, half ticket pane */
+.layout.lb { flex-wrap: nowrap; gap: 20px; }
+.layout.lb .main { flex: 0 0 calc(50% - 10px); max-width: calc(50% - 10px); }
+.layout.lb .cols { grid-template-columns: repeat(4, minmax(0, 1fr)); min-width: 0; gap: 8px; }
+.layout.lb .col { padding: 8px; gap: 8px; }
+.layout.lb .card { padding: 10px; gap: 6px; }
+.layout.lb .card .top { flex-wrap: wrap; }
+.lb-pane { flex: 1 1 0; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; gap: 16px; }
+.lb-pane.empty { background: var(--wash); border-style: dashed; }
+.tp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.tpane { display: flex; flex-direction: column; gap: 16px; }
+.tpane > .stack { gap: 16px !important; }
+.tpane .box { padding: 14px 16px; }
+@media (max-width: 1000px) { .layout.lb { flex-wrap: wrap; } .layout.lb .main { flex: 1 1 100%; max-width: none; } .layout.lb .cols { grid-template-columns: repeat(4, minmax(200px, 1fr)); min-width: 860px; } .lb-pane { position: static; max-height: none; } }
+/* In the pane: Next step first, then client, project, files, then owner and history */
+.tpane > .stack { display: contents; }
+.tpane > .stack:first-child > section { order: 1; }
+.tpane > .stack:last-child > section:nth-child(1) { order: 0; }
+.tpane > .stack:last-child > section:nth-child(2) { order: 2; }
+.tpane > .stack:last-child > section:nth-child(3) { order: 3; }
