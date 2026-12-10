@@ -3,6 +3,7 @@ import { people } from '../../lib/auth.js';
 import { clock, stageName } from '../../lib/leads.js';
 import Actions from './Actions.js';
 import AddFiles from './AddFiles.js';
+import { DeleteLead } from './Trash.js';
 import { dropboxReady, thumbnails } from '../../lib/dropbox.js';
 
 // The whole ticket, shown in the board's right-hand pane: client, project, files, next step, owner, notes and history.
@@ -99,6 +100,7 @@ export default async function TicketPane({ r }) {
           </section>
         </div>
       </div>
+      <div style={{ order: 9, borderTop: '1px solid var(--line)', paddingTop: 14 }}><DeleteLead refId={r.ref} title={r.project_name} /></div>
     </>
   );
 }

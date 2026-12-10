@@ -3,6 +3,7 @@ import { board, clock, getLead, STAGES } from '../../lib/leads.js';
 import Nav from '../Nav.js';
 import Msg from '../Msg.js';
 import TicketPane from './TicketPane.js';
+import { Bin } from './Trash.js';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Leads · ARCANA' };
@@ -46,7 +47,7 @@ export default async function Board({ searchParams }) {
                     <div className="col-h"><h2>{s.title}</h2><span>{list.length}</span></div>
                     <div className="rule">{s.rule}</div>
                     {list.map((k) => (
-                      <a key={k.ref} href={`/leads?sel=${k.ref}`} className={`card ${k.c.level === 'flag' ? 'flag' : ''} ${k.ref === sp.sel ? 'sel' : ''}`}>
+                      <a key={k.ref} href={`/leads?sel=${k.ref}`} data-ref={k.ref} data-title={k.project_name || ''} className={`card ${k.c.level === 'flag' ? 'flag' : ''} ${k.ref === sp.sel ? 'sel' : ''}`}>
                         <div className="top"><span className="id">{k.ref}</span><span className={`badge ${k.c.level}`}>{k.c.text}</span></div>
                         <div className="nm">{k.company || k.name}</div>
                         <div className="rq">{k.project_name}</div>
@@ -60,6 +61,7 @@ export default async function Board({ searchParams }) {
               })}
             </div>
           </div>
+          <Bin selected={sel?.ref || ''} />
           <div className="sub" style={{ fontSize: 13 }}>Closed: <a href="/leads/closed">{won} won · {lost} not a fit</a></div>
         </div>
 

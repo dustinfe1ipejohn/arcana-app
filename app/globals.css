@@ -254,3 +254,7 @@ label.meta { display: block; margin-bottom: 6px; }
 .kv2 .kv dt { margin-top: 8px; }
 .kv2 .kv dd { overflow-wrap: anywhere; }
 @media (max-width: 1100px) { .kv2 { grid-template-columns: 1fr; } }
+.bin { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px dashed var(--line2); border-radius: 4px; color: var(--mute); font-size: 13px; transition: background .15s, border-color .15s, color .15s; }
+.bin.live { border-color: var(--flag); color: var(--flag); background: #fdf3f2; min-height: 64px; }
+.bin.over { background: var(--flag); color: #fff; border-style: solid; }
+.cols .card[draggable="true"] { cursor: grab; }
