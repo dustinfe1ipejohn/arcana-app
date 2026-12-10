@@ -61,6 +61,10 @@ const Pill = ({ t }) => (t ? <span className="tpill tpill-ro" style={typeStyle(t
 // Read-only pill for people under a company: they show the company's type.
 const Inherited = ({ t }) => (t ? <span className="tpill tpill-inh" style={typeStyle(t)} title="Set on the company">{t}</span> : null);
 
+// Stops browsers and password managers from filling in client fields with your own details.
+const NO_FILL = { autoComplete: 'off', 'data-1p-ignore': 'true', 'data-lpignore': 'true', 'data-bwignore': 'true', 'data-form-type': 'other', 'data-dashlane-rid': '', spellCheck: false };
+// The title a client shows under: a company record listed as Company shows the company name, with the person as its contact.
+const titleOf = (c) => (kindOf(c) === 'company' && c.company ? c.company : c.name);
 // The card's details. Read view by default; empty fields show as dashed boxes you can click to fill in.
 // Edit (top right) turns them all into inputs with Save / Cancel.
 const FIELDS = [['name', 'Name'], ['company', 'Company'], ['email', 'Email'], ['phone', 'Phone'], ['address', 'Address']];
@@ -92,11 +96,11 @@ function CardFields({ c, editing, setEditing, onSaved, onErr }) {
   return (
     <div className="stack" style={{ gap: 10 }}>
       <div className="ct-fields">
-        {FIELDS.map(([k, label]) => (
+        {(kindOf(c) === 'company' && c.company ? [FIELDS[1], [FIELDS[0][0], 'Contact name'], ...FIELDS.slice(2)] : FIELDS).map(([k, label]) => (
           <div key={k} className="ct-field">
             <span>{label}</span>
             {editing
-              ? <input className="fi tight" value={v[k]} type={k === 'email' ? 'email' : 'text'} autoFocus={focus === k || (!focus && k === 'name')}
+              ? <input className="fi tight" value={v[k]} type={k === 'email' ? 'email' : 'text'} {...NO_FILL} name={`client-${k}-${c.id}`} autoFocus={focus === k || (!focus && k === 'name')}
                   placeholder={k === 'company' ? 'Files them under this company' : label}
                   onChange={(e) => setV({ ...v, [k]: e.target.value })} onKeyDown={keys} />
               : <div className="ct-val">{show(k)}</div>}
@@ -132,7 +136,7 @@ function Tags({ c, all, onSaved, onErr }) {
         {tags.map((x) => (
           <span key={x} className="ct-tag">{x}<button type="button" aria-label={`Remove tag ${x}`} onClick={() => put(tags.filter((y) => y !== x))}>×</button></span>
         ))}
-        <input className="ct-tag-in" list="ct-tag-list" value={t} placeholder={tags.length ? '+ tag' : '+ Add a tag'}
+        <input className="ct-tag-in" {...NO_FILL} list="ct-tag-list" value={t} placeholder={tags.length ? '+ tag' : '+ Add a tag'}
           onChange={(e) => setT(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(); } }} onBlur={add} />
         <datalist id="ct-tag-list">{all.filter((x) => !tags.includes(x)).map((x) => <option key={x} value={x} />)}</datalist>
       </div>
@@ -153,7 +157,7 @@ function Notes({ c, onSaved, onErr }) {
   return (
     <div>
       <div className="meta" style={{ marginBottom: 6 }}>Notes{saved ? <span style={{ color: '#3BA55C', textTransform: 'none', letterSpacing: 0 }}> · saved</span> : null}</div>
-      <textarea className="fi ct-notes" value={v} placeholder="Anything worth remembering about this client" onChange={(e) => setV(e.target.value)} onBlur={commit} />
+      <textarea className="fi ct-notes" {...NO_FILL} value={v} placeholder="Anything worth remembering about this client" onChange={(e) => setV(e.target.value)} onBlur={commit} />
     </div>
   );
 }
@@ -208,7 +212,7 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
     const g = (key, title) => { if (!byKey.has(key)) byKey.set(key, { key, title, head: null, members: [], people: [] }); return byKey.get(key); };
     for (const c of rows) {
       const k = kindOf(c);
-      if (k === 'company') { const grp = g(norm(c.name), c.name); if (!grp.head) grp.head = c; else grp.members.push(c); }
+      if (k === 'company') { const grp = g(norm(titleOf(c)), titleOf(c)); if (!grp.head) grp.head = c; else grp.members.push(c); }
       else if (k === 'member') g(norm(c.company), c.company).members.push(c);
       else solo.push(c);
     }
@@ -232,9 +236,8 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
       <td><input type="checkbox" name="ids" value={c.id} aria-label={`Select ${c.name}`} /></td>
       <td className={where === 'sub' ? 'ct-indent' : ''}>
         {c.n_open > 0 && <span className="ct-live" title={`${c.n_open} open inquir${c.n_open === 1 ? 'y' : 'ies'}`} />}
-        <button type="button" className={`ct-name ${where === 'head' ? 'ct-cname' : ''}`} onClick={() => setSel(c.id === sel ? null : c.id)}
->
-          {c.name}
+        <button type="button" className={`ct-name ${where === 'head' ? 'ct-cname' : ''}`} onClick={() => setSel(c.id === sel ? null : c.id)}>
+          {where === 'head' ? titleOf(c) : c.name}
         </button>
         {typeAfter(c, where, g)}
         {c.review && <span className="ct-flag" title={c.review}>check</span>}
@@ -305,15 +308,19 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
           </div>
           <div>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 22, fontWeight: 500, lineHeight: 1.2 }}>{cur.name}</span>
+              <span style={{ fontSize: 22, fontWeight: 500, lineHeight: 1.2 }}>{titleOf(cur)}</span>
               <TaxBadge c={cur} />
             </div>
-            {cur.company && norm(cur.company) !== norm(cur.name) && <div className="sub" style={{ fontSize: 13, marginTop: 2 }}>{cur.company}</div>}
+            {(() => {
+              const t = titleOf(cur), other = t === cur.name ? cur.company : cur.name;
+              if (!other || norm(other) === norm(t)) return null;
+              return <div className="sub" style={{ fontSize: 13, marginTop: 2 }}>{t === cur.name ? other : `Contact: ${other}`}</div>;
+            })()}
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             {(() => {
               const k = kindOf(cur);
-              const grp = k === 'individual' ? null : groups.find((x) => x.key === norm(k === 'company' ? cur.name : cur.company));
+              const grp = k === 'individual' ? null : groups.find((x) => x.key === norm(k === 'company' ? titleOf(cur) : cur.company));
               if (!grp) return <TypePick c={cur} onSaved={put} onErr={setErr} />;
               if (k === 'company') return <GroupTypePick g={grp} onSaved={put} onErr={setErr} />;
               return <><Inherited t={grp.type} /><span className="sub" style={{ fontSize: 12 }}>from {grp.title}</span></>;
