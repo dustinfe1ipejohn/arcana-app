@@ -6,14 +6,6 @@ const taxable = (t) => !!t && t !== 'Individual' && t !== 'Homeowner';
 const MAX = 4 * 1024 * 1024; // without Dropbox: Vercel's request limit
 const MAX_ONE = 150 * 1024 * 1024; // with Dropbox: per file
 const MAX_COUNT = 15;
-const PICS = [
-  ['cowhide-chair.jpg', 'Steel lounge chair with a cowhide seat'],
-  ['walnut-table.jpg', 'Oak table with an organic top'],
-  ['copper-mirror.jpg', 'Stepped copper mirror'],
-  ['lounger.jpg', 'Black aluminum lounger with a canvas sling'],
-  ['truss-arch.jpg', 'Illuminated steel truss arch'],
-  ['faceted-chairs.jpg', 'Pair of faceted steel chairs'],
-];
 const EMPTY = { name: '', company: '', phone: '', email: '', client_type: '', tax_exempt: false, project_name: '', needed_by: '', address: '', scope: '' };
 const mb = (n) => (n / 1024 / 1024).toFixed(1) + ' MB';
 
@@ -27,7 +19,6 @@ export default function Inquire({ siteKey, bigFiles = false }) {
   const [prog, setProg] = useState(null); // { i, n, pct } while uploading
   const [ref, setRef] = useState('');
   const [look, setLook] = useState({ open: false, q: '', res: '', name: '' });
-  const [slide, setSlide] = useState(0);
   const hp = useRef(null);
   const root = useRef(null);
   const first = useRef(true);
@@ -43,11 +34,6 @@ export default function Inquire({ siteKey, bigFiles = false }) {
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     root.current?.scrollTo({ top: 0 });
-  }, [step]);
-  useEffect(() => {
-    if (step !== 4) return undefined;
-    const t = setInterval(() => setSlide((s) => (s + 1) % PICS.length), 3200);
-    return () => clearInterval(t);
   }, [step]);
   useEffect(() => {
     if (!siteKey || step !== 3 || document.getElementById('cf-ts')) return;
@@ -303,16 +289,6 @@ export default function Inquire({ siteKey, bigFiles = false }) {
                 A confirmation is on its way to {v.email}.
               </p>
               <span className="iq-hint">Your reference: {ref}</span>
-              <div>
-                <div className="iq-show" role="region" aria-roledescription="carousel" aria-label="Selected work">
-                  {PICS.map(([src, alt], i) => <img key={src} src={'/inquire/' + src} alt={alt} className={slide === i ? 'on' : ''} />)}
-                </div>
-                <div className="iq-dots">
-                  {PICS.map(([src], i) => (
-                    <button key={src} type="button" aria-label={'Show image ' + (i + 1)} className={slide === i ? 'on' : ''} onClick={() => setSlide(i)}><span /></button>
-                  ))}
-                </div>
-              </div>
             </div>
           )}
 
