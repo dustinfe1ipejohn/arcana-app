@@ -204,3 +204,7 @@ label.meta { display: block; margin-bottom: 6px; }
 @media (max-width: 900px) { .ct-main { flex: 1 1 auto; max-width: none; } }
 .ct td .tpill-ro { margin-left: 10px; vertical-align: 1px; font-size: 11px; padding: 1px 8px !important; }
 .ct { min-width: 640px; }
+.ct-tax { display: inline-block; padding: 3px 9px; border-radius: 10px; font-size: 12px; font-weight: 500; border: 1px solid var(--line2); color: var(--ink2); background: #fff; text-decoration: none; }
+.ct-tax.ok { color: #1f6b3a; background: #e8f5ec; border-color: #b9dfc5; }
+.ct-tax.ok:hover { text-decoration: underline; }
+.ct-tax.warn { color: var(--nudge); background: var(--nudge-bg); border-color: transparent; }

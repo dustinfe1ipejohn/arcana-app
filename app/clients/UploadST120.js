@@ -1,12 +1,13 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 // Upload a client's ST-120: goes straight to the ST-120 folder in Dropbox, renamed "ST-120 - Client - date".
-export default function UploadST120({ clientId, has }) {
+export default function UploadST120({ clientId, has, compact = false, onErr }) {
   const router = useRouter();
   const [state, setState] = useState('');
   const [err, setErr] = useState('');
+  useEffect(() => { if (compact && err && onErr) { onErr(err); setErr(''); } }, [compact, err, onErr]);
   const post = (body) => fetch('/api/clients/st120', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     .then((r) => r.json()).catch(() => ({ ok: false, error: 'No connection. Try again.' }));
   async function pick(e) {
@@ -35,6 +36,15 @@ export default function UploadST120({ clientId, has }) {
     router.refresh();
   }
   const busy = state && !state.startsWith('Saved');
+  if (compact) {
+    // Small button for the card's top bar; progress shows on the button, errors go to the card.
+    return (
+      <label className={`btn tight ${has ? '' : 'solid'}`} title={state.startsWith('Saved') ? state : has ? 'Replace the ST-120 on file' : 'Upload their ST-120'} style={{ cursor: busy ? 'default' : 'pointer', whiteSpace: 'nowrap' }}>
+        {busy ? state : state.startsWith('Saved') ? 'ST-120 saved' : has ? 'Replace ST-120' : 'Upload ST-120'}
+        <input type="file" accept=".pdf,image/*" onChange={pick} disabled={!!busy} style={{ display: 'none' }} />
+      </label>
+    );
+  }
   return (
     <div className="stack">
       <label className={`btn ${has ? '' : 'solid'}`} style={{ alignSelf: 'flex-start', cursor: busy ? 'default' : 'pointer' }}>

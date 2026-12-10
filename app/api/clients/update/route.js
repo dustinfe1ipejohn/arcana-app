@@ -24,6 +24,7 @@ export async function POST(req) {
     const t = [...new Set((Array.isArray(p.tags) ? p.tags : []).map((x) => clean(x, 40)).filter(Boolean))].slice(0, 20);
     sets.push('tags'); vals.push(t);
   }
+  if ('tax_exempt' in p) { sets.push('tax_exempt'); vals.push(!!p.tax_exempt); }
   if ('kind' in p) { sets.push('kind'); vals.push(['company', 'individual'].includes(p.kind) ? p.kind : null); }
   if ('client_type' in p) { sets.push('client_type'); vals.push(CLIENT_TYPES.includes(p.client_type) ? p.client_type : null); }
   if (!id || !sets.length) return Response.json({ ok: false, error: 'Nothing to save.' }, { status: 400 });

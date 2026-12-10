@@ -49,6 +49,13 @@ function GroupTypePick({ g, onSaved, onErr }) {
     </select>
   );
 }
+// Tax status: exempt with a form on file, marked exempt but no form yet, or taxable.
+function TaxBadge({ c }) {
+  const link = stLink(c);
+  if (link) return <a className="ct-tax ok" href={link} target="_blank" rel="noreferrer" title="Open the ST-120 on file">Tax exempt · ST-120 ↗</a>;
+  if (c.tax_exempt) return <span className="ct-tax warn" title="Marked exempt, but no ST-120 is on file. Upload it before invoicing without tax.">Tax exempt · no form</span>;
+  return <span className="ct-tax">Taxable</span>;
+}
 // Plain pill for the list (the list is read-only; the card edits).
 const Pill = ({ t }) => (t ? <span className="tpill tpill-ro" style={typeStyle(t)}>{t}</span> : null);
 // Read-only pill for people under a company: they show the company's type.
@@ -58,7 +65,7 @@ const Inherited = ({ t }) => (t ? <span className="tpill tpill-inh" style={typeS
 // Edit (top right) turns them all into inputs with Save / Cancel.
 const FIELDS = [['name', 'Name'], ['company', 'Company'], ['email', 'Email'], ['phone', 'Phone'], ['address', 'Address']];
 function CardFields({ c, editing, setEditing, onSaved, onErr }) {
-  const blank = () => Object.fromEntries(FIELDS.map(([k]) => [k, c[k] || '']));
+  const blank = () => ({ ...Object.fromEntries(FIELDS.map(([k]) => [k, c[k] || ''])), tax_exempt: !!c.tax_exempt });
   const [v, setV] = useState(blank);
   const [focus, setFocus] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -66,6 +73,7 @@ function CardFields({ c, editing, setEditing, onSaved, onErr }) {
   const open = (k) => { setFocus(k); setEditing(true); };
   async function saveAll() {
     const patch = Object.fromEntries(FIELDS.map(([k]) => [k, v[k]]).filter(([k]) => (v[k] || '') !== (c[k] || '')));
+    if (!!v.tax_exempt !== !!c.tax_exempt) patch.tax_exempt = v.tax_exempt;
     if (!Object.keys(patch).length) { setEditing(false); return; }
     setBusy(true);
     const r = await save(c.id, patch);
@@ -95,6 +103,12 @@ function CardFields({ c, editing, setEditing, onSaved, onErr }) {
           </div>
         ))}
       </div>
+      {editing && (
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+          <input type="checkbox" checked={!!v.tax_exempt} onChange={(e) => setV({ ...v, tax_exempt: e.target.checked })} />
+          Tax exempt {c.st120 ? <span className="sub">(ST-120 on file)</span> : <span className="sub">(upload their ST-120 at the top)</span>}
+        </label>
+      )}
       {editing && (
         <div style={{ display: 'flex', gap: 6 }}>
           <button type="button" className="btn tight solid" disabled={busy} onClick={saveAll}>{busy ? 'Saving…' : 'Save'}</button>
@@ -283,16 +297,18 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
       )}
       {cur && (
         <aside className="ct-card" aria-label={`${cur.name} contact card`}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
-            <div>
-              <div style={{ fontSize: 22, fontWeight: 500, lineHeight: 1.2 }}>{cur.name}</div>
-              {cur.company && norm(cur.company) !== norm(cur.name) && <div className="sub" style={{ fontSize: 13 }}>{cur.company}</div>}
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+            {dropbox && <UploadST120 key={`st${cur.id}`} clientId={cur.id} has={!!cur.st120} compact onErr={setErr} />}
+            <button type="button" className={`btn tight ${editing ? 'solid' : ''}`} onClick={() => setEditing(!editing)}>{editing ? 'Editing' : 'Edit'}</button>
+            <button type="button" className="btn tight ct-del" onClick={removeClient}>Delete</button>
+            <button type="button" aria-label="Close" onClick={() => setSel(null)} style={{ border: 0, background: 'none', fontSize: 18, cursor: 'pointer', lineHeight: 1, marginLeft: 2 }}>×</button>
+          </div>
+          <div>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 22, fontWeight: 500, lineHeight: 1.2 }}>{cur.name}</span>
+              <TaxBadge c={cur} />
             </div>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flex: 'none' }}>
-              <button type="button" className={`btn tight ${editing ? 'solid' : ''}`} onClick={() => setEditing(!editing)}>{editing ? 'Editing' : 'Edit'}</button>
-              <button type="button" className="btn tight ct-del" onClick={removeClient}>Delete</button>
-              <button type="button" aria-label="Close" onClick={() => setSel(null)} style={{ border: 0, background: 'none', fontSize: 18, cursor: 'pointer', lineHeight: 1, marginLeft: 2 }}>×</button>
-            </div>
+            {cur.company && norm(cur.company) !== norm(cur.name) && <div className="sub" style={{ fontSize: 13, marginTop: 2 }}>{cur.company}</div>}
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             {(() => {
@@ -316,13 +332,11 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
           <Tags c={cur} all={allTags} onSaved={put} onErr={setErr} />
           <Notes key={`n${cur.id}`} c={cur} onSaved={put} onErr={setErr} />
           <dl className="ct-kv">
-            <dt>ST-120</dt><dd>{stLink(cur) ? <a href={stLink(cur)} target="_blank" rel="noreferrer">Open</a> : cur.tax_exempt ? 'Exempt, no form' : 'None'}</dd>
             <dt>From</dt><dd>{SRC[cur.source]}</dd>
           </dl>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
             <a className="btn tight solid" href={`/leads/new?client=${cur.id}`}>+ New inquiry</a>
             <button type="button" className="btn tight" disabled title="Coming with the proposal builder" style={{ opacity: 0.45, cursor: 'default' }}>Create proposal</button>
-            {dropbox && <UploadST120 clientId={cur.id} has={!!cur.st120} />}
           </div>
           <div>
             <div className="meta" style={{ marginBottom: 6 }}>People</div>
