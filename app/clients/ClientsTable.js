@@ -133,12 +133,13 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
     <div className="ct-wrap">
       <form method="post" action="/api/clients/commit" className="ct-main">
         <input type="hidden" name="back" value={back} />
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 8 }}>
+        <div className="ct-pane">
+        <div className="ct-tools">
           <DeleteButton />
           <span className="sub">Click a name for the contact card · double-click to edit</span>
         </div>
         {err && <div className="msg err" style={{ margin: '0 0 8px' }}>{err}</div>}
-        <div style={{ overflowX: 'auto' }}>
+        <div>
           <table className="ct">
             <thead>
               <tr><th style={{ width: 24 }}><SelectAll /></th><th>Name</th><th>Type</th><th>Email</th><th>Phone</th></tr>
@@ -169,6 +170,7 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
               {solo.map((c) => row(c, 'solo'))}
             </tbody>
           </table>
+        </div>
         </div>
       </form>
 
