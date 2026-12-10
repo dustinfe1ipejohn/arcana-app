@@ -52,7 +52,6 @@ export default function Inquire({ siteKey, bigFiles = false }) {
     }
     if (n === 2) {
       if (!v.project_name.trim()) miss.push('a project name');
-      if (!v.address.trim()) miss.push('the project address');
       if (!v.scope.trim()) miss.push('what you need');
       if (sizeErr) return sizeErr;
     }
@@ -137,7 +136,7 @@ export default function Inquire({ siteKey, bigFiles = false }) {
   }
 
   const rows = [
-    ['Name', v.name], ['Company', v.company], ['Phone', v.phone], ['Email', v.email],
+    ['Full name', v.name], ['Company', v.company], ['Phone', v.phone], ['Email', v.email],
     ['Client type', v.client_type + (taxable(v.client_type) && v.tax_exempt ? ' · tax exempt · ' + (cert ? 'certificate attached' : 'certificate to follow') : '')],
     ['Project', v.project_name], ['Address', v.address], ['Needed by', v.needed_by], ['Request', v.scope],
     ['Files', files.length ? files.map((f) => f.name).join('\n') : ''],
@@ -206,7 +205,7 @@ export default function Inquire({ siteKey, bigFiles = false }) {
                 )}
               </div>
               <div className="iq-grid">
-                <div><label className="iq-lbl" htmlFor="f-name">Name <span className="iq-req">*</span></label><input id="f-name" className="iq-fi" autoComplete="name" value={v.name} onChange={set('name')} /></div>
+                <div><label className="iq-lbl" htmlFor="f-name">Full name <span className="iq-req">*</span></label><input id="f-name" className="iq-fi" autoComplete="name" value={v.name} onChange={set('name')} /></div>
                 <div><label className="iq-lbl" htmlFor="f-co">Company</label><input id="f-co" className="iq-fi" autoComplete="organization" placeholder="Optional" value={v.company} onChange={set('company')} /></div>
                 <div><label className="iq-lbl" htmlFor="f-phone">Phone <span className="iq-req">*</span></label><input id="f-phone" className="iq-fi" type="tel" autoComplete="tel" value={v.phone} onChange={set('phone')} /></div>
                 <div><label className="iq-lbl" htmlFor="f-email">Email <span className="iq-req">*</span></label><input id="f-email" className="iq-fi" type="email" autoComplete="email" value={v.email} onChange={set('email')} /></div>
@@ -245,7 +244,7 @@ export default function Inquire({ siteKey, bigFiles = false }) {
                 <div><label className="iq-lbl" htmlFor="f-title">Project name <span className="iq-req">*</span></label><input id="f-title" className="iq-fi" placeholder="e.g. Stair railing" value={v.project_name} onChange={set('project_name')} /></div>
                 <div><label className="iq-lbl" htmlFor="f-date">Needed by</label><input id="f-date" className="iq-fi" type="date" value={v.needed_by} onChange={set('needed_by')} /></div>
               </div>
-              <div><label className="iq-lbl" htmlFor="f-addr">Project address <span className="iq-req">*</span></label><input id="f-addr" className="iq-fi" autoComplete="street-address" placeholder="Street, city, state" value={v.address} onChange={set('address')} /></div>
+              <div><label className="iq-lbl" htmlFor="f-addr">Project address <span style={{ color: 'var(--mute2)', fontWeight: 400 }}>· if there is one</span></label><input id="f-addr" className="iq-fi" autoComplete="street-address" placeholder="Street, city, state" value={v.address} onChange={set('address')} /></div>
               <div><label className="iq-lbl" htmlFor="f-scope">What do you need? <span className="iq-req">*</span></label><textarea id="f-scope" className="iq-fi" placeholder="A few sentences is enough. We'll cover details on the call." value={v.scope} onChange={set('scope')} /></div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <span className="iq-lbl" style={{ margin: 0 }}>Drawings or photos</span>
@@ -253,7 +252,8 @@ export default function Inquire({ siteKey, bigFiles = false }) {
                   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
                   <span>Attach files <span style={{ color: 'var(--mute2)' }}>· optional · {bigFiles ? 'up to 150 MB each' : 'up to 4 MB in total'}</span></span>
                 </label>
-                <input id="f-files" className="iq-sr" type="file" multiple accept=".pdf,image/*,.dwg,.dxf,.3dm,.step,.stp,.skp,.zip"
+                <span style={{ fontSize: 13, color: 'var(--mute)', lineHeight: 1.5 }}>PDFs and photos (JPG, PNG, HEIC) work best. 3D models and CAD are welcome too (STEP, 3DM, SKP, STL, OBJ, DWG, DXF). Please don't send ZIP files: attach the files themselves.</span>
+                <input id="f-files" className="iq-sr" type="file" multiple accept=".pdf,image/*,.heic,.dwg,.dxf,.3dm,.step,.stp,.skp,.stl,.obj,.iges,.igs,.f3d,.sldprt,.x_t"
                   onChange={(e) => { const add = [...(e.target.files || [])]; setFiles((fs) => [...fs, ...add]); e.target.value = ''; }} />
                 {files.length > 0 && (
                   <div className="iq-files">
