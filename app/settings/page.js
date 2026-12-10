@@ -4,7 +4,8 @@ import Nav from '../Nav.js';
 import Msg from '../Msg.js';
 import { mondayConfigured, lastST120Report } from '../../lib/monday.js';
 import { st120Folder } from '../../lib/dropbox.js';
-import { gmailAccount, gmailConfigured } from '../../lib/gmail.js';
+import { gmailAccount, gmailConfigured, gmailCanRead } from '../../lib/gmail.js';
+import { mailAddress, lastMailRun } from '../../lib/mailin.js';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Settings · ARCANA' };
@@ -15,6 +16,9 @@ export default async function Settings({ searchParams }) {
   const account = await dropboxAccount();
   const rep = await lastST120Report();
   const gmail = await gmailAccount().catch(() => null);
+  const canRead = await gmailCanRead().catch(() => false);
+  const mail = await lastMailRun().catch(() => null);
+  const failed = (await (await import('../../lib/db.js')).query(`select msg_id, error, attempts, at from mail_in where status = 'failed' order by at desc limit 5`).catch(() => ({ rows: [] }))).rows;
   return (
     <>
       <Nav who={who} active="settings" />
@@ -50,6 +54,19 @@ export default async function Settings({ searchParams }) {
               <div><a className={`btn ${gmail ? '' : 'solid'}`} href="/api/gmail/connect">{gmail ? 'Reconnect Gmail' : 'Connect Gmail'}</a></div>
             </>
           )}
+        </section>
+        <section className="box">
+          <div className="meta">Email inquiries</div>
+          <div style={{ fontSize: 14 }}>Forward any inquiry email to <b style={{ fontWeight: 500 }}>{mailAddress()}</b>. Within about 5 minutes it shows up in New: the sender's details read from their signature, their message as the description, attachments saved to Dropbox, and the client gets the usual confirmation.</div>
+          {!gmail ? <div className="sub" style={{ fontSize: 14 }}>Connect Gmail above first.</div>
+            : !canRead ? <div className="msg err" style={{ margin: 0, fontSize: 13 }}>Gmail needs one more permission to read forwarded emails. Click <b>Reconnect Gmail</b> above and tick every box.</div>
+            : <form method="post" action="/api/cron/mail"><button className="btn">Check now</button></form>}
+          <div className="sub" style={{ fontSize: 13 }}>
+            {process.env.ANTHROPIC_API_KEY ? 'Signatures read by Claude.' : <>Add <code>ANTHROPIC_API_KEY</code> in Vercel to have Claude read signatures; until then simple rules are used.</>}
+            {!process.env.CRON_SECRET && <> Add <code>CRON_SECRET</code> in Vercel so the inbox is checked every 5 minutes; until then use Check now.</>}
+          </div>
+          {mail && <div className="sub" style={{ fontSize: 13 }}>Last check {new Date(mail.at).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}{mail.error ? ` · ${mail.error}` : ` · ${mail.added?.length || 0} added`}</div>}
+          {failed.length > 0 && <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>{failed.map((f) => <li key={f.msg_id}>Could not add an email ({f.attempts} tries): {f.error}</li>)}</ul>}
         </section>
         <section className="box">
           <div className="meta">ST-120s from Monday</div>
