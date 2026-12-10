@@ -167,11 +167,75 @@ function Notes({ c, onSaved, onErr }) {
   );
 }
 
+// New client, filled in on the right-hand card. Company or Person decides how it is listed.
+function NewClient({ onCreated, onCancel, onOpen }) {
+  const [v, setV] = useState({ kind: 'individual', name: '', company: '', email: '', phone: '', address: '', client_type: '', tax_exempt: false });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [dup, setDup] = useState(null);
+  const co = v.kind === 'company';
+  async function create(force = false) {
+    setBusy(true); setErr('');
+    const r = await fetch('/api/clients/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...v, force }) })
+      .then((x) => x.json()).catch(() => ({ ok: false, error: 'No connection. Try again.' }));
+    setBusy(false);
+    if (r.ok) { onCreated(r.client); return; }
+    setErr(r.error); setDup(r.dup || null);
+  }
+  const field = (k, label, ph = '', full = false) => (
+    <label className="ct-field" style={full ? { gridColumn: '1 / -1' } : undefined}>
+      <span>{label}</span>
+      <input className="fi tight" {...NO_FILL} name={`new-${k}`} value={v[k]} placeholder={ph} type={k === 'email' ? 'email' : 'text'}
+        onChange={(e) => setV({ ...v, [k]: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); create(); } if (e.key === 'Escape') onCancel(); }} />
+    </label>
+  );
+  return (
+    <aside className="ct-card" aria-label="New client">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span style={{ fontSize: 22, fontWeight: 500 }}>New client</span>
+        <button type="button" aria-label="Close" onClick={onCancel} style={{ border: 0, background: 'none', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>×</button>
+      </div>
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <span className="sub" style={{ fontSize: 12 }}>This is a</span>
+        <button type="button" className={`btn tight ${co ? 'solid' : ''}`} onClick={() => setV({ ...v, kind: 'company' })}>Company</button>
+        <button type="button" className={`btn tight ${!co ? 'solid' : ''}`} onClick={() => setV({ ...v, kind: 'individual' })}>Person</button>
+      </div>
+      <div className="ct-fields">
+        {co ? <>{field('company', 'Company', 'Company or studio name')}{field('name', 'Contact name', 'Main contact (optional)')}</>
+          : <>{field('name', 'Name', 'Full name')}{field('company', 'Company', 'Optional: files them under it')}</>}
+        {field('email', 'Email')}
+        {field('phone', 'Phone')}
+        {field('address', 'Address', '', true)}
+      </div>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <select className="tpill" value={v.client_type} style={typeStyle(v.client_type)} aria-label="Client type" onChange={(e) => setV({ ...v, client_type: e.target.value })}>
+          <option value="">— Type</option>
+          {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+        </select>
+        <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}>
+          <input type="checkbox" checked={v.tax_exempt} onChange={(e) => setV({ ...v, tax_exempt: e.target.checked })} /> Tax exempt
+        </label>
+      </div>
+      {err && (
+        <div className="msg err" style={{ margin: 0, fontSize: 13 }}>
+          {err}{dup && <> <button type="button" className="ct-link" onClick={() => onOpen(dup.id)}>Open {dup.name}</button> · <button type="button" className="ct-link" onClick={() => create(true)}>Add anyway</button></>}
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: 6 }}>
+        <button type="button" className="btn tight solid" disabled={busy} onClick={() => create()}>{busy ? 'Adding…' : 'Add client'}</button>
+        <button type="button" className="btn tight" onClick={onCancel}>Cancel</button>
+      </div>
+      <div className="sub" style={{ fontSize: 12 }}>You can add tags, notes, more people and their ST-120 once it's saved.</div>
+    </aside>
+  );
+}
+
 export default function ClientsTable({ rows: initial, contacts = [], back, dropbox }) {
   const [rows, setRows] = useState(initial);
   const [sel, setSel] = useState(null);
   const [err, setErr] = useState('');
   const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [inq, setInq] = useState(null);
   const [people, setPeople] = useState(null);
   const [np, setNp] = useState(null); // new person being typed: { name, role, email, phone }
@@ -179,7 +243,7 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
   const put = (c) => setRows((rs) => rs.map((r) => (r.id === c.id ? { ...r, ...c } : r)));
   const cur = rows.find((r) => r.id === sel);
   const allTags = useMemo(() => [...new Set(rows.flatMap((r) => r.tags || []))].sort((a, b) => a.localeCompare(b)), [rows]);
-  useEffect(() => { setEditing(false); setErr(''); }, [sel]);
+  useEffect(() => { setEditing(false); setErr(''); if (sel) setAdding(false); }, [sel]);
   async function removeClient() {
     if (!cur || !confirm(`Delete ${cur.name}? This can't be undone.`)) return;
     const r = await fetch('/api/clients/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: cur.id }) })
@@ -261,6 +325,7 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
         <input type="hidden" name="back" value={back} />
         <div className="ct-pane">
         <div className="ct-tools">
+          <button type="button" className="btn tight solid" onClick={() => { setSel(null); setAdding(true); }}>+ New client</button>
           <DeleteButton />
           <span className="sub">Click a name to open its card, where everything is edited</span>
         </div>
@@ -300,7 +365,11 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
         </div>
       </form>
 
-      {!cur && (
+      {adding && !cur && (
+        <NewClient onCancel={() => setAdding(false)} onOpen={(id) => { setAdding(false); setSel(id); }}
+          onCreated={(c) => { setRows((rs) => [c, ...rs]); setAdding(false); setSel(c.id); }} />
+      )}
+      {!cur && !adding && (
         <aside className="ct-card ct-empty" aria-label="Contact card">
           <div className="meta">Contact card</div>
           <div className="sub" style={{ fontSize: 13, lineHeight: 1.5 }}>Click a name to see and edit their details, type, people, ST-120 and inquiries here.</div>

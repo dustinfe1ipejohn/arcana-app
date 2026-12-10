@@ -39,7 +39,7 @@ export default async function Clients({ searchParams }) {
             <div><a className="btn solid" href="/clients/import">Start the import</a></div>
           </div>
         )}
-        {rows.length > 0 && <ClientsTable rows={rows} contacts={contacts} back={`/clients${review ? '?review=1' : ''}`} dropbox={await dropboxReady()} />}
+        {(rows.length > 0 || !total) && <ClientsTable rows={rows} contacts={contacts} back={`/clients${review ? '?review=1' : ''}`} dropbox={await dropboxReady()} />}
         {rows.length === 500 && <p className="sub">Showing the first 500. Search to narrow it down.</p>}
         {total > 0 && !rows.length && <p className="sub" style={{ fontSize: 14 }}>No clients match.</p>}
       </div>
