@@ -56,6 +56,8 @@ function TaxBadge({ c }) {
   if (c.tax_exempt) return <span className="ct-tax warn" title="Marked exempt, but no ST-120 is on file. Upload it before invoicing without tax.">Tax exempt · no form</span>;
   return <span className="ct-tax">Taxable</span>;
 }
+// Tags in the list: the first one, then "+n" (all of them on hover).
+const ListTags = ({ t = [] }) => (t && t.length ? <span className="ct-ltags" title={t.join(', ')}>{t.slice(0, 1).map((x) => <span key={x} className="ct-ltag">{x}</span>)}{t.length > 1 && <span className="sub" style={{ fontSize: 11 }}>+{t.length - 1}</span>}</span> : null);
 // Plain pill for the list (the list is read-only; the card edits).
 const Pill = ({ t }) => (t ? <span className="tpill tpill-ro" style={typeStyle(t)}>{t}</span> : null);
 // Read-only pill for people under a company: they show the company's type.
@@ -244,6 +246,8 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
       </td>
       <td className="mute wrap">{c.email || ''}</td>
       <td className="nowrap">{c.phone || ''}</td>
+      <td><ListTags t={c.tags} /></td>
+      <td className="ct-note-cell" title={c.notes || ''}>{c.notes || ''}</td>
     </tr>
   );
 
@@ -260,14 +264,14 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
         <div>
           <table className="ct">
             <thead>
-              <tr><th style={{ width: 24 }}><SelectAll /></th><th>Name</th><th>Email</th><th>Phone</th></tr>
+              <tr><th style={{ width: 24 }}><SelectAll /></th><th className="ct-c-name">Name</th><th className="ct-c-email">Email</th><th className="ct-c-phone">Phone</th><th className="ct-c-tags">Tags</th><th className="ct-c-notes">Notes</th></tr>
             </thead>
             <tbody>
-              {groups.length > 0 && <tr className="ct-sec"><td colSpan={4}>Companies <span>{groups.length}</span></td></tr>}
+              {groups.length > 0 && <tr className="ct-sec"><td colSpan={6}>Companies <span>{groups.length}</span></td></tr>}
               {groups.map((g) => (
                 <Fragment key={g.key}>
                   {g.head ? row(g.head, 'head', g) : (
-                    <tr className="ct-ghead"><td /><td><span className="ct-gname">{g.title}</span><Pill t={g.type} /></td><td colSpan={2} /></tr>
+                    <tr className="ct-ghead"><td /><td><span className="ct-gname">{g.title}</span><Pill t={g.type} /></td><td colSpan={4} /></tr>
                   )}
                   {g.members.map((c) => row(c, 'sub', g))}
                   {g.people.map((p) => (
@@ -279,11 +283,12 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
                       </td>
                       <td className="mute wrap">{p.email || ''}</td>
                       <td className="nowrap">{p.phone || ''}</td>
+                      <td /><td />
                     </tr>
                   ))}
                 </Fragment>
               ))}
-              {solo.length > 0 && <tr className="ct-sec"><td colSpan={4}>Individuals <span>{solo.length}</span></td></tr>}
+              {solo.length > 0 && <tr className="ct-sec"><td colSpan={6}>Individuals <span>{solo.length}</span></td></tr>}
               {solo.map((c) => row(c, 'solo'))}
             </tbody>
           </table>

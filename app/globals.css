@@ -208,3 +208,11 @@ label.meta { display: block; margin-bottom: 6px; }
 .ct-tax.ok { color: #1f6b3a; background: #e8f5ec; border-color: #b9dfc5; }
 .ct-tax.ok:hover { text-decoration: underline; }
 .ct-tax.warn { color: var(--nudge); background: var(--nudge-bg); border-color: transparent; }
+/* List columns: name, then email and phone close to it, then tags and notes */
+.ct { table-layout: fixed; min-width: 860px; }
+.ct th.ct-c-name { width: 34%; } .ct th.ct-c-email { width: 21%; } .ct th.ct-c-phone { width: 12%; } .ct th.ct-c-tags { width: 15%; } .ct th.ct-c-notes { width: 18%; }
+.ct th:first-child { width: 34px; }
+.ct td { overflow: hidden; }
+.ct-note-cell { color: var(--ink2); white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; }
+.ct-ltags { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; max-width: 100%; overflow: hidden; }
+.ct-ltag { padding: 1px 7px; border-radius: 9px; background: var(--wash2); font-size: 11px; color: var(--ink); white-space: nowrap; }
