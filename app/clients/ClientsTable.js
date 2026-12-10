@@ -58,6 +58,9 @@ function TaxBadge({ c }) {
 }
 // Tags in the list: the first one, then "+n" (all of them on hover).
 const ListTags = ({ t = [] }) => (t && t.length ? <span className="ct-ltags" title={t.join(', ')}>{t.slice(0, 1).map((x) => <span key={x} className="ct-ltag">{x}</span>)}{t.length > 1 && <span className="sub" style={{ fontSize: 11 }}>+{t.length - 1}</span>}</span> : null);
+// Small tax marker for the list: green for exempt with a form, amber for exempt with no form, nothing for taxable.
+const TaxMark = ({ c }) => (stLink(c) ? <span className="ct-tm ok" title="Tax exempt · ST-120 on file" aria-label="Tax exempt">✓</span>
+  : c.tax_exempt ? <span className="ct-tm warn" title="Marked exempt, but no ST-120 on file" aria-label="Exempt, no form">!</span> : null);
 // Plain pill for the list (the list is read-only; the card edits).
 const Pill = ({ t }) => (t ? <span className="tpill tpill-ro" style={typeStyle(t)}>{t}</span> : null);
 // Read-only pill for people under a company: they show the company's type.
@@ -241,6 +244,7 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
         <button type="button" className={`ct-name ${where === 'head' ? 'ct-cname' : ''}`} onClick={() => setSel(c.id === sel ? null : c.id)}>
           {where === 'head' ? titleOf(c) : c.name}
         </button>
+        {where !== 'sub' && <TaxMark c={c} />}
         {typeAfter(c, where, g)}
         {c.review && <span className="ct-flag" title={c.review}>check</span>}
       </td>
