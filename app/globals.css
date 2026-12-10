@@ -248,3 +248,9 @@ label.meta { display: block; margin-bottom: 6px; }
 .col-talk  { background: #EFF1EB; border-top: 3px solid #B3BFA9; }
 .col-quote { background: #E7EEE4; border-top: 3px solid #8EAA88; }
 .col-sent  { background: #DDEADF; border-top: 3px solid #5E9168; }
+/* Ticket client details in two columns, label above value */
+.kv2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+.kv2 .kv { grid-template-columns: 1fr; gap: 2px; align-content: start; }
+.kv2 .kv dt { margin-top: 8px; }
+.kv2 .kv dd { overflow-wrap: anywhere; }
+@media (max-width: 1100px) { .kv2 { grid-template-columns: 1fr; } }

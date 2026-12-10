@@ -35,7 +35,10 @@ export default async function TicketPane({ r }) {
         <div className="stack" style={{ gap: 20 }}>
           <section className="box">
             <h2 style={{ fontSize: 16 }}>Client</h2>
-            <Kv rows={[['Name', r.name], ['Company', r.company], ['Phone', r.phone], ['Email', r.email], ['Client type', (r.client_type || '') + (r.tax_exempt ? ' · tax exempt' : '')], ['Came in by', `${r.source} · ${when(r.created_at)}${r.created_by ? ` · entered by ${r.created_by}` : ''}`]]} />
+            <div className="kv2">
+              <Kv rows={[['Name', r.name], ['Company', r.company], ['Phone', r.phone]]} />
+              <Kv rows={[['Email', r.email], ['Client type', (r.client_type || '') + (r.tax_exempt ? ' · tax exempt' : '')], ['Came in by', `${r.source} · ${when(r.created_at)}${r.created_by && r.created_by !== r.source ? ` · ${r.created_by}` : ''}`]]} />
+            </div>
             <div className="sub" style={{ fontSize: 14 }}>
               {r.phone && <a href={`tel:${r.phone.replace(/[^\d+]/g, '')}`}>Call</a>}
               {r.phone && r.email && ' · '}
