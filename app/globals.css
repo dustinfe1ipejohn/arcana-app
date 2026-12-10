@@ -179,3 +179,10 @@ label.meta { display: block; margin-bottom: 6px; }
 .ct-pane .ct tr.ct-sec td { padding-left: 10px; }
 @media (max-width: 900px) { .ct-pane { height: auto; overflow: visible; border: 0; } .ct-tools, .ct-pane .ct th { position: static; } }
 .tpill-inh { display: inline-block; opacity: .7; cursor: default; background-image: none !important; padding-right: 8px !important; }
+.tpill-ro { display: inline-block; cursor: default; background-image: none !important; padding-right: 9px !important; }
+.ct-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.ct-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ct-field span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); }
+.ct-field em { font-style: normal; text-transform: none; letter-spacing: 0; color: #3BA55C; }
+.ct-field input { width: 100%; }
+.ct-field:nth-child(5) { grid-column: 1 / -1; }

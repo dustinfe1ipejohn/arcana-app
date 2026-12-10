@@ -2,7 +2,7 @@ import { currentUser } from '../../../../lib/auth.js';
 import { query } from '../../../../lib/db.js';
 import { CLIENT_TYPES } from '../../../../lib/leads.js';
 
-// POST { id, patch: { name?, company?, phone?, email?, client_type? } } → the saved row. Used by inline edits on Clients.
+// POST { id, patch: { name?, company?, phone?, email?, client_type? } } → the saved row. Used by the contact card on Clients.
 export async function POST(req) {
   if (!(await currentUser())) return Response.json({ ok: false, error: 'Your sign-in expired. Refresh and sign in again.' }, { status: 401 });
   const b = await req.json().catch(() => ({}));
@@ -12,6 +12,7 @@ export async function POST(req) {
   const clean = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max) || null;
   if ('name' in p) { const v = clean(p.name, 200); if (!v) return Response.json({ ok: false, error: 'A client needs a name.' }, { status: 400 }); sets.push('name'); vals.push(v); }
   if ('company' in p) { sets.push('company'); vals.push(clean(p.company, 200)); }
+  if ('address' in p) { sets.push('address'); vals.push(clean(p.address, 300)); }
   if ('phone' in p) { sets.push('phone'); vals.push(clean(p.phone, 40)); }
   if ('email' in p) {
     const v = clean(p.email, 160)?.toLowerCase() || null;
