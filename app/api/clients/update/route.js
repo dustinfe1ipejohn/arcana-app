@@ -19,6 +19,11 @@ export async function POST(req) {
     if (v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return Response.json({ ok: false, error: "That email doesn't look right." }, { status: 400 });
     sets.push('email'); vals.push(v);
   }
+  if ('notes' in p) { sets.push('notes'); vals.push(String(p.notes ?? '').replace(/\r\n/g, '\n').trim().slice(0, 4000) || null); }
+  if ('tags' in p) {
+    const t = [...new Set((Array.isArray(p.tags) ? p.tags : []).map((x) => clean(x, 40)).filter(Boolean))].slice(0, 20);
+    sets.push('tags'); vals.push(t);
+  }
   if ('kind' in p) { sets.push('kind'); vals.push(['company', 'individual'].includes(p.kind) ? p.kind : null); }
   if ('client_type' in p) { sets.push('client_type'); vals.push(CLIENT_TYPES.includes(p.client_type) ? p.client_type : null); }
   if (!id || !sets.length) return Response.json({ ok: false, error: 'Nothing to save.' }, { status: 400 });

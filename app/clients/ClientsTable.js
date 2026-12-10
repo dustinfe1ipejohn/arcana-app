@@ -54,28 +54,92 @@ const Pill = ({ t }) => (t ? <span className="tpill tpill-ro" style={typeStyle(t
 // Read-only pill for people under a company: they show the company's type.
 const Inherited = ({ t }) => (t ? <span className="tpill tpill-inh" style={typeStyle(t)} title="Set on the company">{t}</span> : null);
 
-// The card's editable fields. Each saves when you leave it (Tab, click away or Enter).
+// The card's details. Read view by default; empty fields show as dashed boxes you can click to fill in.
+// Edit (top right) turns them all into inputs with Save / Cancel.
 const FIELDS = [['name', 'Name'], ['company', 'Company'], ['email', 'Email'], ['phone', 'Phone'], ['address', 'Address']];
-function CardFields({ c, onSaved, onErr }) {
-  const [v, setV] = useState(() => Object.fromEntries(FIELDS.map(([k]) => [k, c[k] || ''])));
-  const [saved, setSaved] = useState('');
-  const commit = async (k) => {
-    if ((v[k] || '') === (c[k] || '')) return;
-    const r = await save(c.id, { [k]: v[k] });
-    if (!r.ok) { onErr(r.error); setV((x) => ({ ...x, [k]: c[k] || '' })); return; }
-    onErr(''); onSaved(r.client); setSaved(k); setTimeout(() => setSaved(''), 1500);
+function CardFields({ c, editing, setEditing, onSaved, onErr }) {
+  const blank = () => Object.fromEntries(FIELDS.map(([k]) => [k, c[k] || '']));
+  const [v, setV] = useState(blank);
+  const [focus, setFocus] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (!editing) setV(blank()); }, [editing, c]); // eslint-disable-line react-hooks/exhaustive-deps
+  const open = (k) => { setFocus(k); setEditing(true); };
+  async function saveAll() {
+    const patch = Object.fromEntries(FIELDS.map(([k]) => [k, v[k]]).filter(([k]) => (v[k] || '') !== (c[k] || '')));
+    if (!Object.keys(patch).length) { setEditing(false); return; }
+    setBusy(true);
+    const r = await save(c.id, patch);
+    setBusy(false);
+    if (!r.ok) { onErr(r.error); return; }
+    onErr(''); onSaved(r.client); setEditing(false);
+  }
+  const keys = (e) => { if (e.key === 'Enter') { e.preventDefault(); saveAll(); } if (e.key === 'Escape') setEditing(false); };
+  const show = (k) => {
+    const val = c[k];
+    if (!val) return <button type="button" className="ct-empty-box" onClick={() => open(k)}>Add {k}</button>;
+    if (k === 'email') return <a href={`mailto:${val}`}>{val}</a>;
+    if (k === 'phone') return <a href={`tel:${val.replace(/[^\d+]/g, '')}`}>{val}</a>;
+    return <span>{val}</span>;
   };
   return (
-    <div className="ct-fields">
-      {FIELDS.map(([k, label]) => (
-        <label key={k} className="ct-field">
-          <span>{label}{saved === k ? <em> · saved</em> : null}</span>
-          <input className="fi tight" value={v[k]} type={k === 'email' ? 'email' : 'text'}
-            placeholder={k === 'company' ? 'Add a company to file them under it' : ''}
-            onChange={(e) => setV({ ...v, [k]: e.target.value })} onBlur={() => commit(k)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } if (e.key === 'Escape') { setV({ ...v, [k]: c[k] || '' }); } }} />
-        </label>
-      ))}
+    <div className="stack" style={{ gap: 10 }}>
+      <div className="ct-fields">
+        {FIELDS.map(([k, label]) => (
+          <div key={k} className="ct-field">
+            <span>{label}</span>
+            {editing
+              ? <input className="fi tight" value={v[k]} type={k === 'email' ? 'email' : 'text'} autoFocus={focus === k || (!focus && k === 'name')}
+                  placeholder={k === 'company' ? 'Files them under this company' : label}
+                  onChange={(e) => setV({ ...v, [k]: e.target.value })} onKeyDown={keys} />
+              : <div className="ct-val">{show(k)}</div>}
+          </div>
+        ))}
+      </div>
+      {editing && (
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button type="button" className="btn tight solid" disabled={busy} onClick={saveAll}>{busy ? 'Saving…' : 'Save'}</button>
+          <button type="button" className="btn tight" onClick={() => setEditing(false)}>Cancel</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Tags: your own labels (e.g. "Pays late", "Repeat", "Prefers text"), separate from Type. Saved as you add or remove them.
+function Tags({ c, all, onSaved, onErr }) {
+  const [t, setT] = useState('');
+  const tags = c.tags || [];
+  const put = async (next) => { const r = await save(c.id, { tags: next }); r.ok ? (onErr(''), onSaved(r.client)) : onErr(r.error); };
+  const add = () => { const x = t.trim(); if (!x) return; setT(''); if (!tags.some((y) => y.toLowerCase() === x.toLowerCase())) put([...tags, x]); };
+  return (
+    <div>
+      <div className="meta" style={{ marginBottom: 6 }}>Tags</div>
+      <div className="ct-tags">
+        {tags.map((x) => (
+          <span key={x} className="ct-tag">{x}<button type="button" aria-label={`Remove tag ${x}`} onClick={() => put(tags.filter((y) => y !== x))}>×</button></span>
+        ))}
+        <input className="ct-tag-in" list="ct-tag-list" value={t} placeholder={tags.length ? '+ tag' : '+ Add a tag'}
+          onChange={(e) => setT(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(); } }} onBlur={add} />
+        <datalist id="ct-tag-list">{all.filter((x) => !tags.includes(x)).map((x) => <option key={x} value={x} />)}</datalist>
+      </div>
+    </div>
+  );
+}
+
+// Notes: free text, saved when you click away.
+function Notes({ c, onSaved, onErr }) {
+  const [v, setV] = useState(c.notes || '');
+  const [saved, setSaved] = useState(false);
+  const commit = async () => {
+    if ((v || '') === (c.notes || '')) return;
+    const r = await save(c.id, { notes: v });
+    if (!r.ok) { onErr(r.error); return; }
+    onErr(''); onSaved(r.client); setSaved(true); setTimeout(() => setSaved(false), 1500);
+  };
+  return (
+    <div>
+      <div className="meta" style={{ marginBottom: 6 }}>Notes{saved ? <span style={{ color: '#3BA55C', textTransform: 'none', letterSpacing: 0 }}> · saved</span> : null}</div>
+      <textarea className="fi ct-notes" value={v} placeholder="Anything worth remembering about this client" onChange={(e) => setV(e.target.value)} onBlur={commit} />
     </div>
   );
 }
@@ -84,12 +148,22 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
   const [rows, setRows] = useState(initial);
   const [sel, setSel] = useState(null);
   const [err, setErr] = useState('');
+  const [editing, setEditing] = useState(false);
   const [inq, setInq] = useState(null);
   const [people, setPeople] = useState(null);
   const [np, setNp] = useState(null); // new person being typed: { name, role, email, phone }
   useEffect(() => setRows(initial), [initial]);
   const put = (c) => setRows((rs) => rs.map((r) => (r.id === c.id ? { ...r, ...c } : r)));
   const cur = rows.find((r) => r.id === sel);
+  const allTags = useMemo(() => [...new Set(rows.flatMap((r) => r.tags || []))].sort((a, b) => a.localeCompare(b)), [rows]);
+  useEffect(() => { setEditing(false); setErr(''); }, [sel]);
+  async function removeClient() {
+    if (!cur || !confirm(`Delete ${cur.name}? This can't be undone.`)) return;
+    const r = await fetch('/api/clients/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: cur.id }) })
+      .then((x) => x.json()).catch(() => ({ ok: false, error: 'No connection. Try again.' }));
+    if (!r.ok) { setErr(r.error); return; }
+    setRows((rs) => rs.filter((x) => x.id !== cur.id)); setSel(null);
+  }
 
   useEffect(() => {
     setInq(null); setPeople(null); setNp(null);
@@ -214,7 +288,11 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
               <div style={{ fontSize: 22, fontWeight: 500, lineHeight: 1.2 }}>{cur.name}</div>
               {cur.company && <div className="sub" style={{ fontSize: 13 }}>{cur.company}</div>}
             </div>
-            <button type="button" aria-label="Close" onClick={() => setSel(null)} style={{ border: 0, background: 'none', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>×</button>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flex: 'none' }}>
+              <button type="button" className={`btn tight ${editing ? 'solid' : ''}`} onClick={() => setEditing(!editing)}>{editing ? 'Editing' : 'Edit'}</button>
+              <button type="button" className="btn tight ct-del" onClick={removeClient}>Delete</button>
+              <button type="button" aria-label="Close" onClick={() => setSel(null)} style={{ border: 0, background: 'none', fontSize: 18, cursor: 'pointer', lineHeight: 1, marginLeft: 2 }}>×</button>
+            </div>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             {(() => {
@@ -233,7 +311,10 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
             ))}
           </div>
           {cur.review && <div className="msg err" style={{ margin: 0, fontSize: 12 }}>Check: {cur.review}</div>}
-          <CardFields key={cur.id} c={cur} onSaved={put} onErr={setErr} />
+          <CardFields key={cur.id} c={cur} editing={editing} setEditing={setEditing} onSaved={put} onErr={setErr} />
+          {err && <div className="msg err" style={{ margin: 0, fontSize: 12 }}>{err}</div>}
+          <Tags c={cur} all={allTags} onSaved={put} onErr={setErr} />
+          <Notes key={`n${cur.id}`} c={cur} onSaved={put} onErr={setErr} />
           <dl className="ct-kv">
             <dt>ST-120</dt><dd>{stLink(cur) ? <a href={stLink(cur)} target="_blank" rel="noreferrer">Open</a> : cur.tax_exempt ? 'Exempt, no form' : 'None'}</dd>
             <dt>From</dt><dd>{SRC[cur.source]}</dd>
