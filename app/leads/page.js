@@ -42,7 +42,7 @@ export default async function Board({ searchParams }) {
               {STAGES.map((s) => {
                 const list = cards.filter((k) => k.stage === s.key).sort((a, b) => RANK[a.c.level] - RANK[b.c.level] || new Date(a.due_at || 8.64e15) - new Date(b.due_at || 8.64e15));
                 return (
-                  <section className="col" key={s.key} aria-label={s.title}>
+                  <section className={`col col-${s.key}`} key={s.key} aria-label={s.title}>
                     <div className="col-h"><h2>{s.title}</h2><span>{list.length}</span></div>
                     <div className="rule">{s.rule}</div>
                     {list.map((k) => (
