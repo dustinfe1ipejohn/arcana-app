@@ -55,6 +55,9 @@ export async function POST(req) {
       await query(`update inquiries set emailed = true where id = $1`, [meta.id]);
     } catch (e) {
       console.error('Inquiry saved but email failed', meta.ref, e);
+      // Put the reason on the ticket so it shows in the app, not just in Vercel's logs.
+      await query(`insert into inquiry_events (inquiry_id, who, kind, body) values ($1, 'App', 'note', $2)`,
+        [meta.id, `Emails did not send: ${String(e.message || e).slice(0, 300)}`]).catch(() => {});
     }
     return Response.json({ ok: true, ref: meta.ref });
   } catch (e) {
