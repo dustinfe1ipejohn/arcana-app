@@ -74,6 +74,11 @@ export default async function TicketPane({ r }) {
         <div className="stack" style={{ gap: 20 }}>
           <section className="box">
             <div className="meta">Next step</div>
+            {['quote', 'sent', 'won'].includes(r.stage) && (
+              <a className="btn full solid" href={`/leads/${r.ref}/proposal`} style={{ justifyContent: 'center' }}>
+                {r.stage === 'quote' ? 'Build the proposal' : 'Open the proposal'}
+              </a>
+            )}
             <Actions r={r} back="board" />
           </section>
           <section className="box">

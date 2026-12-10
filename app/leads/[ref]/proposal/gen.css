@@ -1,0 +1,40 @@
+/* Proposal Generator, from the "Ticket scoping" board of the design canvas. */
+.pg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding-top: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.pg-head .t { display: flex; flex-direction: column; gap: 2px; margin-right: auto; min-width: 0; }
+.pg-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--ink2); }
+.pg-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+.pg-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; padding-top: 20px; padding-bottom: 60px; }
+.pg-main { flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.pg-side { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px; position: sticky; top: 12px; }
+.pg-box { border: 1px solid var(--line); border-radius: 4px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.pg-box.dark { border-color: var(--ink); background: #FAFAF9; }
+.pg-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.pg-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) 80px minmax(0, 1.4fr) 120px; gap: 8px; }
+.pg-fields label, .pg-lbl { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); font-weight: 400; display: block; margin-bottom: 4px; }
+@media (max-width: 760px) { .pg-fields { grid-template-columns: 1fr 1fr; } }
+.gchip { display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 44px; padding: 6px 12px; border-radius: 3px; border: 1px solid transparent; font: 400 14px/1.2 'DM Sans', sans-serif; cursor: pointer; text-align: left; }
+.gchip small { font-size: 11px; font-weight: 300; }
+.gchip.item { background: #E3ECF7; color: #1D4F8C; }
+.gchip.material { background: #E1F0E5; color: #1E5E34; }
+.gchip.finish { background: #FBEADB; color: #874110; }
+.gchip.sel { border-color: currentColor; box-shadow: 0 0 0 1px currentColor; }
+.gchip:hover { border-color: currentColor; }
+.gadd { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px dashed #8A8783; border-radius: 3px; background: #fff; color: var(--ink2); font: 300 13px/1 'DM Sans', sans-serif; cursor: pointer; }
+.gadd:hover { border-color: var(--ink); color: var(--ink); }
+.crumb { border: 0; background: transparent; font: 400 13px/1 'DM Sans', sans-serif; color: var(--ink); cursor: pointer; padding: 0 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
+.gopt { font: 300 13px/1 'DM Sans', sans-serif; padding: 0 12px; min-height: 44px; border: 1px solid var(--line2); background: #fff; color: var(--ink); cursor: pointer; border-radius: 3px; }
+.gopt:hover { border-color: #5B3A8C; }
+.gopt.on { background: #5B3A8C; border-color: #5B3A8C; color: #fff; }
+.gate { font: 400 12px/1 'DM Sans', sans-serif; padding: 7px 9px; border-radius: 3px; background: #EEE7F6; color: #5B3A8C; white-space: nowrap; }
+.gx { width: 44px; height: 44px; border: 0; background: transparent; color: var(--mute); cursor: pointer; font: 300 18px/1 'DM Sans', sans-serif; }
+.gx:hover { color: var(--ink); }
+.qrow { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.sec-h { margin: 0; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #5B3A8C; font-weight: 500; }
+.rd { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+.rd .li { font-size: 13px; line-height: 1.5; color: var(--ink2); padding-left: 12px; }
+.tot { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.tot b { font-weight: 500; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #B4530F; flex: none; }
+.saveflag { font-size: 12px; color: var(--mute); }
+.btn.off { border-color: var(--line2); color: var(--mute); background: #fff; cursor: default; }

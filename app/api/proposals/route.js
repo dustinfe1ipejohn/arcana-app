@@ -1,0 +1,24 @@
+import { currentUser } from '../../../lib/auth.js';
+import { UserError } from '../../../lib/leads.js';
+import { saveDraft, sendProposal } from '../../../lib/proposals.js';
+
+// The Proposal Generator saves here (op=save) and sends from here (op=send). JSON in, JSON out.
+export async function POST(req) {
+  const who = await currentUser();
+  if (!who) return Response.json({ ok: false, error: 'Your sign-in expired. Sign in again in another tab; nothing here was lost.' }, { status: 401 });
+  const body = await req.json().catch(() => null);
+  const ref = String(body?.ref || '');
+  try {
+    if (body?.op === 'save') { await saveDraft(ref, body.data, who); return Response.json({ ok: true }); }
+    if (body?.op === 'send') {
+      const origin = process.env.APP_ORIGIN || new URL(req.url).origin;
+      const r = await sendProposal(ref, body.data, origin, who);
+      return Response.json({ ok: true, ...r });
+    }
+    throw new UserError('Unknown request.');
+  } catch (e) {
+    if (e instanceof UserError) return Response.json({ ok: false, error: e.message }, { status: 400 });
+    console.error(e);
+    return Response.json({ ok: false, error: `Something went wrong: ${e.message || 'unknown error'}.` }, { status: 500 });
+  }
+}
