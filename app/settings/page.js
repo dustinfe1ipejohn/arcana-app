@@ -5,7 +5,6 @@ import Msg from '../Msg.js';
 import { mondayConfigured, lastST120Report } from '../../lib/monday.js';
 import { st120Folder } from '../../lib/dropbox.js';
 import { gmailAccount, gmailConfigured } from '../../lib/gmail.js';
-import { clockConfigured } from '../../lib/migrate.js';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Settings · ARCANA' };
@@ -51,13 +50,6 @@ export default async function Settings({ searchParams }) {
               <div><a className={`btn ${gmail ? '' : 'solid'}`} href="/api/gmail/connect">{gmail ? 'Reconnect Gmail' : 'Connect Gmail'}</a></div>
             </>
           )}
-        </section>
-        <section className="box">
-          <div className="meta">Old inquiries (arcana-clock)</div>
-          <div style={{ fontSize: 14 }}>Copies the inquiries that came in through the old form onto this board, keeping their numbers, stages and history, and links each to a client. Safe to run again.</div>
-          {!clockConfigured()
-            ? <div className="sub" style={{ fontSize: 14 }}>Add <code>CLOCK_DATABASE_URL</code> in Vercel (arcana-clock's <code>DATABASE_URL</code>), redeploy, then come back.</div>
-            : <form method="post" action="/api/migrate/clock"><button className="btn solid">Copy old inquiries</button></form>}
         </section>
         <section className="box">
           <div className="meta">ST-120s from Monday</div>
