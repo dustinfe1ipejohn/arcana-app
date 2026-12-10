@@ -161,10 +161,12 @@ label.meta { display: block; margin-bottom: 6px; }
 .ct tr.ct-sec td { background: none !important; padding: 18px 2px 6px; border-bottom: 1px solid var(--ink); font: 500 12px/1 'DM Sans', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); }
 .ct tr.ct-sec td span { color: var(--mute); font-weight: 400; margin-left: 6px; }
 .ct tr.ct-sec:first-child td { padding-top: 6px; }
-.ct-cname { font-weight: 600; }
-.ct tr.ct-ghead td { color: var(--ink2); }
-.ct-gname { font-weight: 600; font-size: 13px; }
-.ct td.ct-indent { padding-left: 24px; position: relative; }
-.ct td.ct-indent::before { content: ''; position: absolute; left: 11px; top: 0; bottom: 50%; width: 8px; border-left: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
-.ct tr.ct-subrow td { border-bottom-color: #EFEDEA; }
-.ct-pname { font-weight: 400; }
+/* A company reads as a heading; its people sit just under it, slightly inset, no connector lines.
+   The divider runs above each company, not between a company and its people. */
+.ct-cname, .ct-gname { font-weight: 700; font-size: 14px; letter-spacing: -.005em; color: var(--ink); }
+.ct tr.ct-headrow td, .ct tr.ct-ghead td { padding-top: 12px; padding-bottom: 3px; border-bottom: 0; border-top: 1px solid var(--line); }
+.ct tr.ct-sec + tr.ct-headrow td, .ct tr.ct-sec + tr.ct-ghead td { border-top: 0; }
+.ct td.ct-indent { padding-left: 18px; }
+.ct tr.ct-subrow td { border-bottom: 0; padding-top: 3px; padding-bottom: 3px; }
+.ct-pname { font-weight: 400; color: var(--ink2); }
+.ct tr.ct-subrow .ct-name { font-weight: 400; color: var(--ink2); }
