@@ -286,7 +286,7 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
             <div>
               <div style={{ fontSize: 22, fontWeight: 500, lineHeight: 1.2 }}>{cur.name}</div>
-              {cur.company && <div className="sub" style={{ fontSize: 13 }}>{cur.company}</div>}
+              {cur.company && norm(cur.company) !== norm(cur.name) && <div className="sub" style={{ fontSize: 13 }}>{cur.company}</div>}
             </div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flex: 'none' }}>
               <button type="button" className={`btn tight ${editing ? 'solid' : ''}`} onClick={() => setEditing(!editing)}>{editing ? 'Editing' : 'Edit'}</button>
@@ -323,7 +323,6 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
             <a className="btn tight solid" href={`/leads/new?client=${cur.id}`}>+ New inquiry</a>
             <button type="button" className="btn tight" disabled title="Coming with the proposal builder" style={{ opacity: 0.45, cursor: 'default' }}>Create proposal</button>
             {dropbox && <UploadST120 clientId={cur.id} has={!!cur.st120} />}
-            <a className="sub" href={`/clients/${cur.id}`} style={{ fontSize: 12, marginLeft: 4 }}>Full page</a>
           </div>
           <div>
             <div className="meta" style={{ marginBottom: 6 }}>People</div>

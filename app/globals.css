@@ -196,3 +196,9 @@ label.meta { display: block; margin-bottom: 6px; }
 .ct-tag button:hover { color: var(--flag); }
 .ct-tag-in { flex: 1; min-width: 90px; border: 0; outline: none; font: 300 13px/1.5 'DM Sans', sans-serif; padding: 2px 4px; background: transparent; }
 .ct-notes { min-height: 80px; font-size: 13px; }
+/* List two thirds, card one third */
+.ct-main { flex: 0 0 calc(66.666% - 14px); max-width: calc(66.666% - 14px); }
+.ct-card { padding: 16px 18px; }
+.ct-card > div:first-child { flex-wrap: wrap; }
+@media (max-width: 1150px) { .ct-fields { grid-template-columns: 1fr; } .ct-field:nth-child(5) { grid-column: auto; } }
+@media (max-width: 900px) { .ct-main { flex: 1 1 auto; max-width: none; } }
