@@ -31,6 +31,27 @@ function TypePick({ c, onSaved, onErr }) {
   );
 }
 
+// The type belongs to the company. Changing it on the company row sets it for everyone filed under it.
+function GroupTypePick({ g, onSaved, onErr }) {
+  const all = [g.head, ...g.members].filter(Boolean);
+  return (
+    <select className="tpill" value={g.type || ''} style={typeStyle(g.type)} aria-label={`Client type for ${g.title}`}
+      onChange={async (e) => {
+        const t = e.target.value;
+        for (const c of all) {
+          const r = await save(c.id, { client_type: t });
+          if (!r.ok) { onErr(r.error); return; }
+          onSaved(r.client);
+        }
+      }}>
+      <option value="">— Type</option>
+      {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+    </select>
+  );
+}
+// Read-only pill for people under a company: they show the company's type.
+const Inherited = ({ t }) => (t ? <span className="tpill tpill-inh" style={typeStyle(t)} title="Set on the company">{t}</span> : null);
+
 export default function ClientsTable({ rows: initial, contacts = [], back, dropbox }) {
   const [rows, setRows] = useState(initial);
   const [sel, setSel] = useState(null);
@@ -89,6 +110,7 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
     for (const p of contacts) { if (!byClient.has(p.client_id)) byClient.set(p.client_id, []); byClient.get(p.client_id).push(p); }
     const groups = [...byKey.values()].map((x) => ({
       ...x, people: x.head ? byClient.get(x.head.id) || [] : [],
+      type: (x.head && x.head.client_type) || x.members.find((m) => m.client_type)?.client_type || '',
       open: [x.head, ...x.members].some((c) => c && c.n_open > 0),
     }));
     const order = (a, b, ta, tb) => (b.open - a.open) || ta.localeCompare(tb);
@@ -97,7 +119,9 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
     return { groups, solo };
   }, [rows, contacts]);
 
-  const row = (c, where) => (edit?.id === c.id ? (
+  const typeCell = (c, where, g) => (where === 'head' ? <GroupTypePick g={g} onSaved={put} onErr={setErr} />
+    : where === 'sub' ? <Inherited t={g.type} /> : <TypePick c={c} onSaved={put} onErr={setErr} />);
+  const row = (c, where, g) => (edit?.id === c.id ? (
     <tr key={c.id} className="on">
       <td />
       <td>
@@ -108,7 +132,7 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
           <button type="button" className="btn tight" onClick={() => setEdit(null)}>Cancel</button>
         </div>
       </td>
-      <td><TypePick c={c} onSaved={put} onErr={setErr} /></td>
+      <td>{typeCell(c, where, g)}</td>
       <td>{cell('email', 150)}</td>
       <td>{cell('phone', 100)}</td>
     </tr>
@@ -123,7 +147,7 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
         </button>
         {c.review && <span className="ct-flag" title={c.review}>check</span>}
       </td>
-      <td><TypePick c={c} onSaved={put} onErr={setErr} /></td>
+      <td>{typeCell(c, where, g)}</td>
       <td className="mute wrap">{c.email || ''}</td>
       <td className="nowrap">{c.phone || ''}</td>
     </tr>
@@ -148,10 +172,10 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
               {groups.length > 0 && <tr className="ct-sec"><td colSpan={5}>Companies <span>{groups.length}</span></td></tr>}
               {groups.map((g) => (
                 <Fragment key={g.key}>
-                  {g.head ? row(g.head, 'head') : (
-                    <tr className="ct-ghead"><td /><td colSpan={4}><span className="ct-gname">{g.title}</span></td></tr>
+                  {g.head ? row(g.head, 'head', g) : (
+                    <tr className="ct-ghead"><td /><td><span className="ct-gname">{g.title}</span></td><td><GroupTypePick g={g} onSaved={put} onErr={setErr} /></td><td colSpan={2} /></tr>
                   )}
-                  {g.members.map((c) => row(c, 'sub'))}
+                  {g.members.map((c) => row(c, 'sub', g))}
                   {g.people.map((p) => (
                     <tr key={`p${p.id}`} className={`ct-subrow ${g.head && g.head.id === sel ? 'on' : ''}`}>
                       <td />
@@ -159,7 +183,7 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
                         <button type="button" className="ct-name ct-pname" onClick={() => g.head && setSel(g.head.id)}>{p.name}</button>
                         {p.role && <span className="sub"> · {p.role}</span>}
                       </td>
-                      <td />
+                      <td><Inherited t={g.type} /></td>
                       <td className="mute wrap">{p.email || ''}</td>
                       <td className="nowrap">{p.phone || ''}</td>
                     </tr>
@@ -191,7 +215,13 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
             <button type="button" aria-label="Close" onClick={() => setSel(null)} style={{ border: 0, background: 'none', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>×</button>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <TypePick c={cur} onSaved={put} onErr={setErr} />
+            {(() => {
+              const k = kindOf(cur);
+              const grp = k === 'individual' ? null : groups.find((x) => x.key === norm(k === 'company' ? cur.name : cur.company));
+              if (!grp) return <TypePick c={cur} onSaved={put} onErr={setErr} />;
+              if (k === 'company') return <GroupTypePick g={grp} onSaved={put} onErr={setErr} />;
+              return <><Inherited t={grp.type} /><span className="sub" style={{ fontSize: 12 }}>from {grp.title}</span></>;
+            })()}
             <span className="sub" style={{ fontSize: 12 }}>List as</span>
             {['company', 'individual'].map((k) => (
               <button key={k} type="button" className={`btn tight ${(kindOf(cur) === 'company') === (k === 'company') ? 'solid' : ''}`} style={{ minHeight: 26, fontSize: 12 }}

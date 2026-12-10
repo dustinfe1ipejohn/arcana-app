@@ -178,3 +178,4 @@ label.meta { display: block; margin-bottom: 6px; }
 .ct-pane .ct th:first-child, .ct-pane .ct td:first-child { padding-left: 10px; }
 .ct-pane .ct tr.ct-sec td { padding-left: 10px; }
 @media (max-width: 900px) { .ct-pane { height: auto; overflow: visible; border: 0; } .ct-tools, .ct-pane .ct th { position: static; } }
+.tpill-inh { display: inline-block; opacity: .7; cursor: default; background-image: none !important; padding-right: 8px !important; }
