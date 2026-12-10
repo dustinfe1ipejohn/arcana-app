@@ -211,7 +211,8 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
     return { groups, solo };
   }, [rows, contacts]);
 
-  const typeCell = (c, where, g) => (where === 'head' ? <Pill t={g.type} /> : where === 'sub' ? <Inherited t={g.type} /> : <Pill t={c.client_type} />);
+  // Type sits on the title line: after a company's name or an individual's. People under a company don't repeat it.
+  const typeAfter = (c, where, g) => (where === 'head' ? <Pill t={g.type} /> : where === 'solo' ? <Pill t={c.client_type} /> : null);
   const row = (c, where, g) => (
     <tr key={c.id} className={`${c.id === sel ? 'on' : ''} ${where === 'head' ? 'ct-headrow' : ''} ${where === 'sub' ? 'ct-subrow' : ''}`}>
       <td><input type="checkbox" name="ids" value={c.id} aria-label={`Select ${c.name}`} /></td>
@@ -221,9 +222,9 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
 >
           {c.name}
         </button>
+        {typeAfter(c, where, g)}
         {c.review && <span className="ct-flag" title={c.review}>check</span>}
       </td>
-      <td>{typeCell(c, where, g)}</td>
       <td className="mute wrap">{c.email || ''}</td>
       <td className="nowrap">{c.phone || ''}</td>
     </tr>
@@ -242,14 +243,14 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
         <div>
           <table className="ct">
             <thead>
-              <tr><th style={{ width: 24 }}><SelectAll /></th><th>Name</th><th>Type</th><th>Email</th><th>Phone</th></tr>
+              <tr><th style={{ width: 24 }}><SelectAll /></th><th>Name</th><th>Email</th><th>Phone</th></tr>
             </thead>
             <tbody>
-              {groups.length > 0 && <tr className="ct-sec"><td colSpan={5}>Companies <span>{groups.length}</span></td></tr>}
+              {groups.length > 0 && <tr className="ct-sec"><td colSpan={4}>Companies <span>{groups.length}</span></td></tr>}
               {groups.map((g) => (
                 <Fragment key={g.key}>
                   {g.head ? row(g.head, 'head', g) : (
-                    <tr className="ct-ghead"><td /><td><span className="ct-gname">{g.title}</span></td><td><Pill t={g.type} /></td><td colSpan={2} /></tr>
+                    <tr className="ct-ghead"><td /><td><span className="ct-gname">{g.title}</span><Pill t={g.type} /></td><td colSpan={2} /></tr>
                   )}
                   {g.members.map((c) => row(c, 'sub', g))}
                   {g.people.map((p) => (
@@ -259,14 +260,13 @@ export default function ClientsTable({ rows: initial, contacts = [], back, dropb
                         <button type="button" className="ct-name ct-pname" onClick={() => g.head && setSel(g.head.id)}>{p.name}</button>
                         {p.role && <span className="sub"> · {p.role}</span>}
                       </td>
-                      <td><Inherited t={g.type} /></td>
                       <td className="mute wrap">{p.email || ''}</td>
                       <td className="nowrap">{p.phone || ''}</td>
                     </tr>
                   ))}
                 </Fragment>
               ))}
-              {solo.length > 0 && <tr className="ct-sec"><td colSpan={5}>Individuals <span>{solo.length}</span></td></tr>}
+              {solo.length > 0 && <tr className="ct-sec"><td colSpan={4}>Individuals <span>{solo.length}</span></td></tr>}
               {solo.map((c) => row(c, 'solo'))}
             </tbody>
           </table>
