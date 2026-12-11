@@ -1,12 +1,13 @@
 'use client';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { CHECKS, SECTIONS, derive, money } from '../../../../lib/proposalModel.js';
+import IntakePane from './IntakePane.js';
 
 const when = (d) => (d ? new Date(d).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 
 // The Proposal Generator: items (a title, qty, price and bullet lines), the job questions and payment terms.
 // The right column shows how it reads on the client's proposal. Changes save on their own.
-export default function Generator({ refId, lead, initial, status: initialStatus, preview }) {
+export default function Generator({ refId, lead, files = [], filesNote = '', initial, status: initialStatus, preview }) {
   const [d, setD] = useState(initial);
   const [status, setStatus] = useState(initialStatus);
   const [save, setSave] = useState('saved'); // saved | dirty | saving | error
@@ -86,7 +87,8 @@ export default function Generator({ refId, lead, initial, status: initialStatus,
       {preview && <div className="pad"><div className="msg err">Preview site: this uses the live database. Sending here creates the client link but doesn't email anyone or move the card.</div></div>}
       {locked && <div className="pad"><div className="msg ok">Signed by {status.signedName} on {when(status.signedAt)}. This proposal can no longer change.</div></div>}
 
-      <div className="pg-body pad">
+      <div className="pg-grid pad">
+        <IntakePane refId={refId} lead={lead} files={files} filesNote={filesNote} />
         <main className="pg-main" style={locked ? { pointerEvents: 'none', opacity: 0.6 } : undefined}>
           <section className="pg-box" aria-label="Proposal heading">
             <div className="pg-fields" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(0,1.4fr) minmax(0,1.6fr)' }}>
@@ -94,7 +96,6 @@ export default function Generator({ refId, lead, initial, status: initialStatus,
               <div><label htmlFor="g-for">Prepared for</label><input id="g-for" className="fi" value={d.preparedFor} onChange={(e) => set({ preparedFor: e.target.value })} /></div>
               <div><label htmlFor="g-addr">Site address</label><input id="g-addr" className="fi" value={d.address} onChange={(e) => set({ address: e.target.value })} /></div>
             </div>
-            {lead.scope && <div className="sub" style={{ fontSize: 13, whiteSpace: 'pre-wrap' }}><b style={{ fontWeight: 500 }}>In their words:</b> {lead.scope}</div>}
           </section>
 
           {d.items.map((it, n) => (

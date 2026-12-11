@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { requireUser } from '../../../../lib/auth.js';
 import { stageName } from '../../../../lib/leads.js';
 import { proposalFor, isPreview } from '../../../../lib/proposals.js';
+import { dropboxReady, listIntake } from '../../../../lib/dropbox.js';
 import Nav from '../../../Nav.js';
 import Generator from './Generator.js';
 import './gen.css';
@@ -16,16 +17,31 @@ export default async function ProposalPage({ params }) {
   const x = await proposalFor(ref);
   if (!x) notFound();
   const { lead, p } = x;
+  // Everything in the inquiry's Dropbox intake folder (their uploads plus the intake PDF), to open beside the proposal.
+  let files = [], filesNote = '';
+  if (!lead.dropbox_folder) filesNote = 'This inquiry has no Dropbox folder.';
+  else if (!(await dropboxReady())) filesNote = isPreview() ? 'Dropbox is not connected on the preview site.' : 'Dropbox is not connected (Settings).';
+  else {
+    try { files = (await listIntake(`${lead.dropbox_folder}/01_Intake`)).map((f) => ({ name: f.name, size: f.size })); }
+    catch (e) { filesNote = `Couldn't list the Dropbox files: ${e.message}`; }
+  }
   const status = {
-    status: p.status, version: p.version, sentAt: p.sent_at, sentTo: p.sent_to, viewedAt: p.viewed_at,
-    signedAt: p.signed_at, signedName: p.signed_name, token: p.token,
+    status: p.status, version: p.version, sentAt: p.sent_at && new Date(p.sent_at).toISOString(), sentTo: p.sent_to, viewedAt: p.viewed_at && new Date(p.viewed_at).toISOString(),
+    signedAt: p.signed_at && new Date(p.signed_at).toISOString(), signedName: p.signed_name, token: p.token,
   };
   return (
     <>
       <Nav who={who} />
       <Generator
         refId={lead.ref}
-        lead={{ name: lead.name, company: lead.company, email: lead.email, stage: stageName(lead.stage), scope: lead.scope, project: lead.project_name }}
+        lead={{
+          name: lead.name, company: lead.company, email: lead.email, phone: lead.phone, stage: stageName(lead.stage), scope: lead.scope,
+          project: lead.project_name, address: lead.address, neededBy: lead.needed_by ? (lead.needed_by instanceof Date ? lead.needed_by.toISOString() : String(lead.needed_by)).slice(0, 10) : '',
+          clientType: lead.client_type, taxExempt: lead.tax_exempt, source: lead.source, createdAt: lead.created_at ? new Date(lead.created_at).toISOString() : '', owner: lead.owner,
+          dropboxUrl: lead.dropbox_url,
+        }}
+        files={files}
+        filesNote={filesNote}
         initial={p.data}
         status={status}
         preview={isPreview()}
