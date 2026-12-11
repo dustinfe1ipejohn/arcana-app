@@ -1,17 +1,14 @@
 'use client';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { CHECKS, COLORS, SECTIONS, derive, money, treeFor } from '../../../../lib/proposalModel.js';
+import { CHECKS, SECTIONS, derive, money } from '../../../../lib/proposalModel.js';
 
-const leaf = (p) => p.path[p.path.length - 1];
 const when = (d) => (d ? new Date(d).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 
-// The Proposal Generator: items → materials → finishes, the job questions, prices and payment terms.
+// The Proposal Generator: items (a title, qty, price and bullet lines), the job questions and payment terms.
 // The right column shows how it reads on the client's proposal. Changes save on their own.
 export default function Generator({ refId, lead, initial, status: initialStatus, preview }) {
   const [d, setD] = useState(initial);
   const [status, setStatus] = useState(initialStatus);
-  const [picker, setPicker] = useState(null); // { itemId, cat, path }
-  const [sel, setSel] = useState(null); // { itemId, part } (part -1 = the item itself)
   const [save, setSave] = useState('saved'); // saved | dirty | saving | error
   const [msg, setMsg] = useState(null); // { kind: ok|err, text, link }
   const [confirmSend, setConfirmSend] = useState(false);
@@ -52,52 +49,18 @@ export default function Generator({ refId, lead, initial, status: initialStatus,
   }
 
   // ---------- Items ----------
-  const addItem = (kind) => {
+  const addItem = () => {
     const id = d.nextId;
-    setD((x) => ({ ...x, nextId: id + 1, items: [...x.items, { id, kind, title: kind, area: '', qty: '1', size: '', price: '', note: '', parts: [] }] }));
-    setSel(null);
-    setPicker({ itemId: id, cat: 'material', path: [] });
+    setD((x) => ({ ...x, nextId: id + 1, items: [...x.items, { id, title: '', qty: '1', price: '', bullets: '' }] }));
+    setTimeout(() => document.getElementById(`it-${id}`)?.focus(), 50);
   };
-  const addPart = (itemId, cat, path) => {
-    const it = d.items.find((x) => x.id === itemId);
-    setItem(itemId, (x) => ({ ...x, parts: [...x.parts, { cat, path, note: '' }] }));
-    setPicker(null);
-    setSel({ itemId, part: it ? it.parts.length : 0 });
-  };
-  const sItem = sel ? d.items.find((x) => x.id === sel.itemId) : null;
-  const sPart = sItem && sel.part >= 0 ? sItem.parts[sel.part] : null;
-  const selLabel = sItem ? (sPart ? leaf(sPart) : sItem.title || sItem.kind) : '';
-  const selColor = sPart ? COLORS[sPart.cat] : COLORS.item;
-  const selNote = sItem ? (sPart ? sPart.note : sItem.note) : '';
-  const onSelNote = (val) => setItem(sItem.id, (it) => (sel.part === -1 ? { ...it, note: val } : { ...it, parts: it.parts.map((p, j) => (j === sel.part ? { ...p, note: val } : p)) }));
-  const removeSel = () => {
-    if (!sItem) return;
-    if (sel.part === -1) setD((x) => ({ ...x, items: x.items.filter((it) => it.id !== sItem.id) }));
-    else setItem(sItem.id, (it) => ({ ...it, parts: it.parts.filter((_, j) => j !== sel.part) }));
-    setSel(null);
-  };
-
-  // ---------- Picker ----------
-  let pk = null;
-  if (picker) {
-    let n = treeFor(picker.cat);
-    for (const k of picker.path) n = Array.isArray(n) ? null : n?.[k];
-    n = n || [];
-    const isLeaf = Array.isArray(n);
-    const catName = picker.cat === 'item' ? 'Item' : picker.cat === 'finish' ? 'Finish' : 'Material';
-    const target = d.items.find((x) => x.id === picker.itemId);
-    pk = {
-      catName, isLeaf,
-      title: picker.cat === 'item' ? 'Add an item' : `Add ${catName.toLowerCase()}${target ? ` to ${target.title || target.kind}` : ''}`,
-      keys: isLeaf ? n : Object.keys(n),
-      sub: (k) => (isLeaf ? null : n[k]),
-    };
-  }
-  const pick = (k) => {
-    if (picker.cat === 'item') return addItem(k);
-    if (pk.isLeaf) return addPart(picker.itemId, picker.cat, [...picker.path, k]);
-    setPicker({ ...picker, path: [...picker.path, k] });
-  };
+  const removeItem = (id) => setD((x) => ({ ...x, items: x.items.filter((it) => it.id !== id) }));
+  const moveItem = (id, dir) => setD((x) => {
+    const a = x.items.slice(); const i = a.findIndex((it) => it.id === id); const j = i + dir;
+    if (i < 0 || j < 0 || j >= a.length) return x;
+    [a[i], a[j]] = [a[j], a[i]];
+    return { ...x, items: a };
+  });
 
   // ---------- Job questions ----------
   const k = d.checks || {};
@@ -118,12 +81,6 @@ export default function Generator({ refId, lead, initial, status: initialStatus,
           <div className="sub" style={{ fontSize: 12 }}><a href={`/leads?sel=${refId}`}>{refId}</a> · {lead.company || lead.name} · {lead.stage} · Proposal generator</div>
           <h1 style={{ fontSize: 20 }}>What are we making?</h1>
         </div>
-        <div className="pg-legend">
-          <span><span className="sw" style={{ background: COLORS.item }} />Item</span>
-          <span><span className="sw" style={{ background: COLORS.material }} />Material</span>
-          <span><span className="sw" style={{ background: COLORS.finish }} />Finish</span>
-          <span><span className="sw" style={{ background: '#5B3A8C' }} />Job questions</span>
-        </div>
       </header>
 
       {preview && <div className="pad"><div className="msg err">Preview site: this uses the live database. Sending here creates the client link but doesn't email anyone or move the card.</div></div>}
@@ -140,61 +97,26 @@ export default function Generator({ refId, lead, initial, status: initialStatus,
             {lead.scope && <div className="sub" style={{ fontSize: 13, whiteSpace: 'pre-wrap' }}><b style={{ fontWeight: 500 }}>In their words:</b> {lead.scope}</div>}
           </section>
 
-          {d.items.map((it) => (
-            <section key={it.id} className="pg-box" aria-label={it.title || it.kind}>
-              <div className="pg-row">
-                <button type="button" className={`gchip item${sel && sel.itemId === it.id && sel.part === -1 ? ' sel' : ''}`} onClick={() => { setSel({ itemId: it.id, part: -1 }); setPicker(null); }}>{it.kind}<small>Item</small></button>
-                <span aria-hidden="true" style={{ alignSelf: 'center', color: '#8A8783' }}>→</span>
-                {it.parts.map((p, j) => (
-                  <button key={j} type="button" className={`gchip ${p.cat}${sel && sel.itemId === it.id && sel.part === j ? ' sel' : ''}`} onClick={() => { setSel({ itemId: it.id, part: j }); setPicker(null); }}>
-                    {leaf(p)}<small>{p.path.length > 1 ? p.path.slice(0, -1).join(' › ') : p.cat === 'finish' ? 'Finish' : 'Material'}</small>
-                  </button>
-                ))}
-                <button type="button" className="gadd" onClick={() => { setPicker({ itemId: it.id, cat: 'material', path: [] }); setSel(null); }}>+ Material</button>
-                <button type="button" className="gadd" onClick={() => { setPicker({ itemId: it.id, cat: 'finish', path: [] }); setSel(null); }}>+ Finish</button>
+          {d.items.map((it, n) => (
+            <section key={it.id} className="pg-box" aria-label={it.title || `Item ${n + 1}`}>
+              <div className="pg-fields" style={{ gridTemplateColumns: 'minmax(0,1fr) 90px 130px' }}>
+                <div><label htmlFor={`it-${it.id}`}>Item {n + 1}</label><input id={`it-${it.id}`} className="fi" placeholder="e.g. Floating shelves" value={it.title} onChange={(e) => setItem(it.id, (x) => ({ ...x, title: e.target.value }))} /></div>
+                <div><label htmlFor={`q-${it.id}`}>Qty</label><input id={`q-${it.id}`} className="fi" placeholder="1 or lot" value={it.qty} onChange={(e) => setItem(it.id, (x) => ({ ...x, qty: e.target.value }))} /></div>
+                <div><label htmlFor={`p-${it.id}`}>Price</label><input id={`p-${it.id}`} className="fi" inputMode="decimal" placeholder="$" value={it.price} onChange={(e) => setItem(it.id, (x) => ({ ...x, price: e.target.value }))} /></div>
               </div>
-              <div className="pg-fields">
-                <div><label>Name on proposal</label><input className="fi" value={it.title} onChange={(e) => setItem(it.id, (x) => ({ ...x, title: e.target.value }))} /></div>
-                <div><label>Room / area</label><input className="fi" placeholder="e.g. Kitchen" value={it.area} onChange={(e) => setItem(it.id, (x) => ({ ...x, area: e.target.value }))} /></div>
-                <div><label>Qty</label><input className="fi" placeholder="1 or lot" value={it.qty} onChange={(e) => setItem(it.id, (x) => ({ ...x, qty: e.target.value }))} /></div>
-                <div><label>Size</label><input className="fi" placeholder={'48" W × 10" D'} value={it.size} onChange={(e) => setItem(it.id, (x) => ({ ...x, size: e.target.value }))} /></div>
-                <div><label>Price (line)</label><input className="fi" inputMode="decimal" placeholder="$" value={it.price} onChange={(e) => setItem(it.id, (x) => ({ ...x, price: e.target.value }))} /></div>
+              <div>
+                <label className="pg-lbl" htmlFor={`bl-${it.id}`}>Details · one bullet per line</label>
+                <textarea id={`bl-${it.id}`} className="fi" rows={Math.max(3, (it.bullets || '').split('\n').length + 1)} placeholder={'48" W × 10" D × 1-½" T\nBaltic birch, hardwood edgebanding\nSatin conversion varnish finish'} value={it.bullets || ''} onChange={(e) => setItem(it.id, (x) => ({ ...x, bullets: e.target.value }))} />
               </div>
-              {(it.note || it.parts.some((p) => p.note)) && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
-                  {it.note && <div style={{ fontSize: 13 }}><span style={{ fontWeight: 500, color: COLORS.item }}>{it.title || it.kind}</span> — {it.note}</div>}
-                  {it.parts.filter((p) => p.note).map((p, j) => <div key={j} style={{ fontSize: 13 }}><span style={{ fontWeight: 500, color: COLORS[p.cat] }}>{leaf(p)}</span> — {p.note}</div>)}
-                </div>
-              )}
+              <div className="pg-row" style={{ gap: 6 }}>
+                {n > 0 && <button type="button" className="btn" onClick={() => moveItem(it.id, -1)}>Move up</button>}
+                {n < d.items.length - 1 && <button type="button" className="btn" onClick={() => moveItem(it.id, 1)}>Move down</button>}
+                <button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={() => removeItem(it.id)}>Remove item</button>
+              </div>
             </section>
           ))}
 
-          {pk && (
-            <section className="pg-box dark" aria-label="Picker">
-              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <div style={{ fontSize: 15, fontWeight: 500 }}>{pk.title}</div>
-                <button type="button" className="btn" onClick={() => setPicker(null)}>Close</button>
-              </div>
-              <nav aria-label="Category path" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2, fontSize: 13, color: 'var(--mute)' }}>
-                <button type="button" className="crumb" onClick={() => setPicker({ ...picker, path: [] })}>{pk.catName}</button>
-                {picker.path.map((c, i) => <span key={i} style={{ display: 'inline-flex', alignItems: 'center' }}><span aria-hidden="true">›</span><button type="button" className="crumb" onClick={() => setPicker({ ...picker, path: picker.path.slice(0, i + 1) })}>{c}</button></span>)}
-              </nav>
-              <div className="pg-row">
-                {pk.keys.map((o) => {
-                  const sub = pk.sub(o);
-                  const count = sub ? (Array.isArray(sub) ? sub.length : Object.keys(sub).length) : 0;
-                  return <button key={o} type="button" className={`gchip ${picker.cat}`} onClick={() => pick(o)}>{o}<small>{pk.isLeaf ? 'Choose' : `${count} types ›`}</small></button>;
-                })}
-              </div>
-              {picker.cat !== 'item' && picker.path.length > 0 && <div><button type="button" className="gadd" onClick={() => addPart(picker.itemId, picker.cat, picker.path.slice())}>Just say “{picker.path[picker.path.length - 1]}” for now</button></div>}
-              {picker.cat !== 'item' && <CustomPart onAdd={(label) => addPart(picker.itemId, picker.cat, [...picker.path, label])} />}
-            </section>
-          )}
-
-          <div className="pg-row" style={{ alignItems: 'center' }}>
-            <span className="meta" style={{ marginRight: 4 }}>Add an item</span>
-            <button type="button" className="gadd" onClick={() => { setPicker({ itemId: null, cat: 'item', path: [] }); setSel(null); }}>+ Item</button>
-          </div>
+          <div><button type="button" className="gadd" onClick={addItem}>+ Add item</button></div>
 
           <section className="pg-box" aria-label="Job questions">
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
@@ -270,14 +192,6 @@ export default function Generator({ refId, lead, initial, status: initialStatus,
         </main>
 
         <aside className="pg-side">
-          {sItem && !picker && (
-            <section className="pg-box">
-              <label className="meta" htmlFor="s-note">Detail for <span style={{ color: selColor }}>{selLabel}</span></label>
-              <textarea id="s-note" className="fi" rows={3} placeholder="Thickness, grain, sheen, hardware, quantities…" value={selNote} onChange={(e) => onSelNote(e.target.value)} />
-              <div className="pg-row"><button type="button" className="btn solid" onClick={() => setSel(null)}>Done</button><button type="button" className="btn" onClick={removeSel}>Remove</button></div>
-            </section>
-          )}
-
           <section className="pg-box">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
               <div className="meta">How it reads on the proposal</div>
@@ -344,16 +258,5 @@ export default function Generator({ refId, lead, initial, status: initialStatus,
         </aside>
       </div>
     </>
-  );
-}
-
-// Type a material or finish that isn't on the list.
-function CustomPart({ onAdd }) {
-  const [t, setT] = useState('');
-  return (
-    <form onSubmit={(e) => { e.preventDefault(); if (t.trim()) { onAdd(t.trim()); setT(''); } }} style={{ display: 'flex', gap: 8, maxWidth: 420 }}>
-      <input className="fi" placeholder="Not listed? Type it" value={t} onChange={(e) => setT(e.target.value)} />
-      <button className="btn" type="submit">Add</button>
-    </form>
   );
 }
