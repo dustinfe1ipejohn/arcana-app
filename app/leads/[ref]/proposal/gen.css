@@ -174,3 +174,4 @@
 .qrow.qsub { margin-left: 10px; padding-left: 10px !important; border-left: 2px solid #C9BEDD; border-top-color: transparent !important; background: rgba(91, 58, 140, .035); }
 .qrow.qsub + .qrow:not(.qsub) { margin-top: 2px; }
 .qfrom { color: #5B3A8C; font-size: 11px; }
+.pg-stdfin { margin-top: 4px; font-size: 12.5px; padding: 6px 8px; width: 100%; }

@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { CHECKS, SECTIONS, approvalKey, derive, money, titleCase, titleLines } from '../../../../lib/proposalModel.js';
+import { CHECKS, FINISHES, SECTIONS, approvalKey, derive, money, normalizeChecks, titleCase, titleLines } from '../../../../lib/proposalModel.js';
 import IntakePane from './IntakePane.js';
 
 // Timeline choices for Payments and terms (shown on the client's proposal as "Estimated … from signing").
@@ -10,7 +10,7 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-US', { timeZone: 'Americ
 // The Proposal Generator: items (a title, qty, price and bullet lines), the job questions and payment terms.
 // Left: the files. Middle: the proposal. Right: totals, job questions, deposit link and Send. Changes save on their own.
 export default function Generator({ refId, lead, files = [], filesNote = '', initial, status: initialStatus, preview, me, partners = ['Dustin', 'Jack'] }) {
-  const [d, setD] = useState(initial);
+  const [d, setD] = useState(() => ({ ...initial, checks: normalizeChecks(initial.checks || {}) }));
   const [status, setStatus] = useState(initialStatus);
   const [save, setSave] = useState('saved'); // saved | dirty | saving | error
   const [msg, setMsg] = useState(null); // { kind: ok|err, text, link }
@@ -262,6 +262,12 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                       <div className="pg-row" style={{ gap: 6 }}>
                         {c.opts.map((o) => <button key={o[0]} type="button" className={`gopt${k[c.key] === o[0] ? ' on' : ''}`} onClick={() => setCheck(c.key, o[0])}>{o[0]}</button>)}
                       </div>
+                      {c.key === 'samples' && k.samples === 'Standard finish' && (
+                        <select className="fi tight pg-stdfin" aria-label="ARCANA standard finish" value={k.stdFinish || ''} onChange={(e) => set({ checks: { ...k, stdFinish: e.target.value } })}>
+                          <option value="">Choose the standard finish…</option>
+                          {Object.entries(FINISHES).map(([group, list]) => <optgroup key={group} label={group}>{list.map((f) => <option key={f} value={f}>{f}</option>)}</optgroup>)}
+                        </select>
+                      )}
                     </div>
                   ))}
                 </div>
