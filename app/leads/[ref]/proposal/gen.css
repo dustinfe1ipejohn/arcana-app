@@ -175,3 +175,10 @@
 .qrow.qsub + .qrow:not(.qsub) { margin-top: 2px; }
 .qfrom { color: #5B3A8C; font-size: 11px; }
 .pg-stdfin { margin-top: 4px; font-size: 12.5px; padding: 6px 8px; width: 100%; }
+
+/* Per-item checkboxes (end up as lines in that item's details on the proposal) */
+.pg-ichecks { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: #FAF9F7; border: 1px solid #EEEAE4; border-radius: 3px; }
+.pg-icheck { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.pg-icheck label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; min-height: 28px; }
+.pg-icheck input[type="checkbox"] { width: 16px; height: 16px; accent-color: #5B3A8C; }
+.pg-icheck select { flex: 1; min-width: 180px; max-width: 320px; font-size: 13px; padding: 5px 8px; }
