@@ -3,6 +3,8 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { CHECKS, SECTIONS, derive, money } from '../../../../lib/proposalModel.js';
 import IntakePane from './IntakePane.js';
 
+// Timeline choices for Payments and terms (shown on the client's proposal as "Estimated … from signing").
+const TIMELINES = ['3 to 4 weeks', '4 to 6 weeks', '6 to 8 weeks', '8+ weeks'];
 const when = (d) => (d ? new Date(d).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 
 // The Proposal Generator: items (a title, qty, price and bullet lines), the job questions and payment terms.
@@ -148,13 +150,35 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
             <h2 style={{ fontSize: 16 }}>Payments and terms</h2>
             <div className="pg-fields" style={{ gridTemplateColumns: '120px minmax(0,1fr) minmax(0,1.4fr)' }}>
               <div><label htmlFor="g-dep">Deposit %</label><input id="g-dep" className="fi" type="number" min="0" max="100" value={d.depositPct} onChange={(e) => set({ depositPct: e.target.value })} /></div>
-              <div><label htmlFor="g-tl">Timeline after signing</label><input id="g-tl" className="fi" value={d.timeline} onChange={(e) => set({ timeline: e.target.value })} /></div>
+              <div><label htmlFor="g-tl">Timeline after signing</label>
+                <select id="g-tl" className="fi" value={d.timeline || ''} onChange={(e) => set({ timeline: e.target.value })}>
+                  <option value="">Choose…</option>
+                  {[...new Set([...TIMELINES, ...(d.timeline && !TIMELINES.includes(d.timeline) ? [d.timeline] : [])])].map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
               <div><label>Sales tax</label>
                 <div className="pg-row" style={{ gap: 6 }}>
                   <button type="button" className={`gopt${!d.taxExempt ? ' on' : ''}`} onClick={() => set({ taxExempt: false })}>NYC 8.875%</button>
                   <button type="button" className={`gopt${d.taxExempt ? ' on' : ''}`} onClick={() => set({ taxExempt: true })}>Exempt · ST-120</button>
                 </div>
               </div>
+            </div>
+            <div className="pg-ms" aria-label="Project milestones">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                <span className="pg-lbl" style={{ margin: 0 }}>Project milestones</span>
+                <span className="sub" style={{ fontSize: 12 }}>{d.timeline ? `Estimated ${d.timeline} from signing` : 'Pick a timeline'} · follows the job questions</span>
+              </div>
+              <div className="pg-msrow">
+                {v.milestones.map((m, i) => (
+                  <div key={i} className="pg-msi">
+                    <span className={`l${m.who === 'a' ? ' arc' : ''}`}>{m.label}</span>
+                    <span className={`d ${m.who}`} />
+                    <span className="s">{m.sub}</span>
+                    {m.pay && <span className="pay"><b>{m.pay.pct}%</b> {m.pay.key === 'A' ? 'deposit' : 'balance'}</span>}
+                  </div>
+                ))}
+              </div>
+              <div className="pg-msleg"><span><i className="c" />Client approval</span><span><i className="a" />ARCANA milestone</span></div>
             </div>
             <div>
               <span className="pg-lbl">Exclusions and assumptions</span>

@@ -140,3 +140,21 @@
 .pg-item-body { display: flex; flex-direction: column; gap: 12px; padding: 4px 12px 12px; border-top: 1px solid #EEEAE4; }
 .pg-item-body .fi, .pg-item-body textarea { background: #fff; }
 .pg-total .tot { font-size: 15px; }
+
+/* Milestone line in Payments and terms (the same steps the client sees on their proposal) */
+.pg-ms { display: flex; flex-direction: column; gap: 10px; background: #fff; border: 1px solid #E0DBD3; border-radius: 3px; padding: 12px 12px 10px; }
+.pg-msrow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); position: relative; }
+.pg-msrow::before { content: ''; position: absolute; left: 7%; right: 7%; top: 39px; height: 2px; background: #8C99AD; }
+.pg-msi { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.pg-msi .l { height: 32px; display: flex; align-items: flex-end; justify-content: center; font-size: 10px; line-height: 1.2; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); padding: 0 2px 4px; }
+.pg-msi .l.arc { color: var(--mute); }
+.pg-msi .d { width: 14px; height: 14px; border-radius: 50%; position: relative; z-index: 1; margin: 1px 0; }
+.pg-msi .d.c { background: #5E6E87; border: 2px solid #5E6E87; }
+.pg-msi .d.a { background: #fff; border: 2px solid #5E6E87; }
+.pg-msi .s { font-size: 10.5px; line-height: 1.3; color: var(--mute); padding-top: 5px; }
+.pg-msi .pay { margin-top: 5px; font-size: 10.5px; color: var(--ink2); border: 1px solid #CFC9BF; border-radius: 2px; padding: 2px 6px; white-space: nowrap; }
+.pg-msi .pay b { font-weight: 500; }
+.pg-msleg { display: flex; gap: 16px; font-size: 10.5px; color: var(--mute); }
+.pg-msleg span { display: inline-flex; align-items: center; gap: 5px; }
+.pg-msleg i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #5E6E87; display: inline-block; box-sizing: border-box; }
+.pg-msleg i.c { background: #5E6E87; }
