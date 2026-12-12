@@ -64,38 +64,15 @@ function Viewer({ name, src }) {
   return <>{bar}{body}</>;
 }
 
-// Left column of the Proposal Generator: the inquiry as it came in, and its files open right here.
+// Left column of the Proposal Generator: the inquiry's files (the intake ticket PDF first), open right here.
 export default function IntakePane({ refId, lead, files, filesNote }) {
   const first = files.find((f) => /_ticket_v\d+\.pdf$/i.test(f.name)) || files.find((f) => isPdf(f.name)) || files.find((f) => VIEW.test(f.name));
   const [open, setOpen] = useState(first?.name || '');
-  const [details, setDetails] = useState(true);
   const src = (name) => `/api/leads/${refId}/file?name=${encodeURIComponent(name)}`;
 
-  const rows = [
-    ['Client', [lead.name, lead.company].filter(Boolean).join(' · ')],
-    ['Contact', [lead.email, lead.phone].filter(Boolean).join(' · ')],
-    ['Client type', (lead.clientType || '') + (lead.taxExempt ? ' · tax exempt' : '')],
-    ['Project', lead.project],
-    ['Address', lead.address],
-    ['Needed by', day(lead.neededBy)],
-    ['Came in', [lead.source, day(lead.createdAt)].filter(Boolean).join(' · ')],
-  ].filter(([, v]) => v);
 
   return (
     <aside className="pg-intake" aria-label="The inquiry">
-      <section className="pg-box">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-          <div className="meta">The inquiry</div>
-          <button type="button" className="crumb" style={{ minHeight: 0, fontSize: 12 }} onClick={() => setDetails(!details)}>{details ? 'Hide details' : 'Show details'}</button>
-        </div>
-        {details && (
-          <>
-            <dl className="pg-kv">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-            {lead.scope && <div><div className="pg-lbl">What they need, in their words</div><div style={{ fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{lead.scope}</div></div>}
-          </>
-        )}
-      </section>
-
       <section className="pg-box" style={{ gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
           <div className="meta">Files ({files.length})</div>

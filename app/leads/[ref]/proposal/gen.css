@@ -88,3 +88,15 @@
 .pg-full { position: fixed; inset: 0; z-index: 50; background: rgba(35,31,32,.55); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
 .pg-full .pg-fbox { flex: 1; background: #fff; border-radius: 4px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .pg-full .pg-view, .pg-full .pg-imgwrap { height: auto; flex: 1; min-height: 0; }
+
+/* Files | proposal | totals + job questions + send */
+.pg-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(360px, 0.8fr); }
+.pg-side { max-height: calc(100vh - 16px); overflow-y: auto; }
+.pg-qbox .pg-qcols { column-count: 1; }
+.pg-qbox .qrow { padding: 6px 0; }
+.pg-qbox h2 { font-size: 15px !important; }
+.pg-view, .pg-imgwrap { height: calc(100vh - 150px); }
+@media (max-width: 1400px) {
+  .pg-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pg-side { max-height: none; overflow: visible; }
+}
