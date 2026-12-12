@@ -78,13 +78,12 @@ export default async function TicketPane({ r }) {
         <div className="stack" style={{ gap: 20 }}>
           <section className="box tp-next">
             <div className="meta">Next step</div>
-            {r.stage !== 'lost' && (
-              // Always reachable: the main step at Ready to quote, a secondary one before that.
-              <a className={`btn full ${['quote', 'sent', 'won'].includes(r.stage) ? 'solid' : ''}`} href={`/leads/${r.ref}/proposal`} style={{ justifyContent: 'center' }}>
+            <Actions r={r} back="board" lead={r.stage !== 'lost' ? (
+              // The proposal button: the main step from Ready to quote on, a secondary one before that.
+              <a className={`btn tight ${['quote', 'sent', 'won'].includes(r.stage) ? 'solid' : ''}`} href={`/leads/${r.ref}/proposal`}>
                 {['sent', 'won'].includes(r.stage) ? 'Open the proposal' : r.stage === 'quote' ? 'Build the proposal' : 'Start the proposal'}
               </a>
-            )}
-            <Actions r={r} back="board" />
+            ) : null} />
           </section>
           {jq && <JobQuestions key={r.ref} refId={r.ref} initial={jq.checks} locked={jq.locked} />}
           <section className="box tp-owner">

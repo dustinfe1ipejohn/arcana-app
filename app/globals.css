@@ -260,3 +260,13 @@ label.meta { display: block; margin-bottom: 6px; }
 .bin.over { background: var(--flag); color: #fff; border-style: solid; }
 .cols .card[draggable="true"] { cursor: grab; }
 .ct-link { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+
+/* Next step: a compact row of buttons, with the note field underneath */
+.tp-actions { display: flex; flex-direction: column; gap: 8px; }
+.tp-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tp-row .btn { width: auto; }
+.tp-pick { display: contents; }
+.tp-pick > summary { list-style: none; cursor: pointer; }
+.tp-pick > summary::-webkit-details-marker { display: none; }
+.tp-pick[open] > .tp-row { flex-basis: 100%; }
+.tp-note { max-width: 420px; font-size: 13px; }
