@@ -194,3 +194,4 @@
 .pg-fin { display: flex; flex-direction: column; gap: 6px; }
 .pg-fin > label { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
 .pg-fin select { max-width: 360px; }
+.pg-dims-ons { flex-wrap: wrap; gap: 4px 22px; }

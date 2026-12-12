@@ -159,6 +159,9 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                         <div className="pg-dims-ons">
                           <label className="pg-dims-on"><input type="checkbox" checked={!!(it.flags || {}).dims} onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), dims: e.target.checked } }))} /> Dimensions</label>
                           <label className="pg-dims-on"><input type="checkbox" checked={!!(it.flags || {}).finish} onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), finish: e.target.checked } }))} /> Finish</label>
+                          {ITEM_CHECKS.map((c) => (
+                            <label key={c.key} className="pg-dims-on"><input type="checkbox" checked={!!(it.flags || {})[c.key]} onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), [c.key]: e.target.checked } }))} /> {c.label}</label>
+                          ))}
                         </div>
                         {(it.flags || {}).dims && (
                           <div className="pg-dims-row">
@@ -189,18 +192,6 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                       <div>
                         <label className="pg-lbl" htmlFor={`bl-${it.id}`}>Additional notes</label>
                         <textarea id={`bl-${it.id}`} className="fi" rows={Math.max(3, (it.bullets || '').split('\n').length + 1)} placeholder={'Baltic birch, hardwood edgebanding\nWelded and ground smooth'} value={it.bullets || ''} onChange={(e) => setItem(it.id, (x) => ({ ...x, bullets: e.target.value }))} onBlur={() => setItem(it.id, (x) => ({ ...x, bullets: titleLines(x.bullets) }))} />
-                      </div>
-                      <div className="pg-ichecks" role="group" aria-label="Include on this item">
-                        <span className="pg-lbl" style={{ margin: 0 }}>Include on this item</span>
-                        {ITEM_CHECKS.map((c) => {
-                          const f = it.flags || {};
-                          const flip = (val) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), [c.key]: val } }));
-                          return (
-                            <div key={c.key} className="pg-icheck">
-                              <label><input type="checkbox" checked={!!f[c.key]} onChange={(e) => flip(e.target.checked)} /> {c.label}</label>
-                            </div>
-                          );
-                        })}
                       </div>
                       <div className="pg-row" style={{ gap: 6 }}>
                         {n > 0 && <button type="button" className="btn tight" onClick={() => moveItem(it.id, -1)}>Move up</button>}
