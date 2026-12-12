@@ -100,3 +100,12 @@
   .pg-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .pg-side { max-height: none; overflow: visible; }
 }
+
+/* Sections sit on a warm tint so the white fields stand out */
+.pg-grid .pg-box { background: #F5F3EF; border-color: #E6E2DB; box-shadow: 0 1px 2px rgba(35, 31, 32, .04); }
+.pg-grid .pg-box .fi, .pg-grid .pg-box textarea, .pg-grid .pg-box select { background: #fff; border-color: #D3CEC6; }
+.pg-grid .pg-box .fi:focus, .pg-grid .pg-box textarea:focus { border-color: var(--ink); outline: none; box-shadow: 0 0 0 2px rgba(35, 31, 32, .08); }
+.pg-grid .pg-box .qrow { border-top-color: #E6E2DB; }
+.pg-grid .pg-box .gopt:not(.on), .pg-grid .pg-box .pg-file, .pg-grid .pg-box .gadd { background: #fff; }
+.pg-grid .gadd { background: #fff; }
+.pg-grid .pg-view, .pg-grid .pg-imgwrap { background: #fff; }
