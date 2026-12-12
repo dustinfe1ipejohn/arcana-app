@@ -190,3 +190,7 @@
 .pg-dims-row { display: grid; grid-template-columns: repeat(3, minmax(0, 110px)) minmax(0, 1fr); gap: 8px; align-items: end; }
 .pg-dims-row label { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); display: block; margin-bottom: 4px; }
 .pg-dims-prev { font-size: 12px; padding-bottom: 10px; }
+.pg-dims-ons { display: flex; gap: 24px; }
+.pg-fin { display: flex; flex-direction: column; gap: 6px; }
+.pg-fin > label { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
+.pg-fin select { max-width: 360px; }

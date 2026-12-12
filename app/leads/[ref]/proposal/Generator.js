@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { CHECKS, FINISHES, ITEM_CHECKS, SECTIONS, dimsLine, approvalKey, derive, money, normalizeChecks, titleCase, titleLines } from '../../../../lib/proposalModel.js';
+import { CHECKS, CUSTOM_FINISH, FINISHES, ITEM_CHECKS, SECTIONS, dimsLine, approvalKey, derive, money, normalizeChecks, titleCase, titleLines } from '../../../../lib/proposalModel.js';
 import IntakePane from './IntakePane.js';
 
 // Timeline choices for Payments and terms (shown on the client's proposal as "Estimated … from signing").
@@ -156,7 +156,10 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                         <div><label htmlFor={`p-${it.id}`}>Price</label><input id={`p-${it.id}`} className="fi" inputMode="decimal" placeholder="$" value={it.price} onChange={(e) => setItem(it.id, (x) => ({ ...x, price: e.target.value }))} /></div>
                       </div>
                       <div className="pg-dims">
-                        <label className="pg-dims-on"><input type="checkbox" checked={!!(it.flags || {}).dims} onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), dims: e.target.checked } }))} /> Dimensions</label>
+                        <div className="pg-dims-ons">
+                          <label className="pg-dims-on"><input type="checkbox" checked={!!(it.flags || {}).dims} onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), dims: e.target.checked } }))} /> Dimensions</label>
+                          <label className="pg-dims-on"><input type="checkbox" checked={!!(it.flags || {}).finish} onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), finish: e.target.checked } }))} /> Finish</label>
+                        </div>
                         {(it.flags || {}).dims && (
                           <div className="pg-dims-row">
                             {[['dimL', 'Length'], ['dimW', 'Width'], ['dimH', 'Height']].map(([k2, lab]) => (
@@ -165,6 +168,21 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                                   onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), [k2]: e.target.value } }))} /></div>
                             ))}
                             <span className="sub pg-dims-prev">{dimsLine(it) || 'Numbers are read as inches'}</span>
+                          </div>
+                        )}
+                        {(it.flags || {}).finish && (
+                          <div className="pg-fin">
+                            <label htmlFor={`fin-${it.id}`}>Finish</label>
+                            <select id={`fin-${it.id}`} className="fi" value={(it.flags || {}).finishName || ''}
+                              onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), finishName: e.target.value } }))}>
+                              <option value="">Choose a finish…</option>
+                              {Object.entries(FINISHES).map(([g, list]) => <optgroup key={g} label={g}>{list.map((x) => <option key={x} value={x}>{x}</option>)}</optgroup>)}
+                              <optgroup label="Other"><option value={CUSTOM_FINISH}>Custom finish…</option></optgroup>
+                            </select>
+                            {(it.flags || {}).finishName === CUSTOM_FINISH && (
+                              <textarea className="fi" rows={2} autoFocus placeholder="Spec as known now, e.g. Powder coat RAL 9005, matte, 2-coat" value={(it.flags || {}).finishCustom || ''}
+                                onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), finishCustom: e.target.value } }))} />
+                            )}
                           </div>
                         )}
                       </div>
@@ -180,13 +198,6 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                           return (
                             <div key={c.key} className="pg-icheck">
                               <label><input type="checkbox" checked={!!f[c.key]} onChange={(e) => flip(e.target.checked)} /> {c.label}</label>
-                              {c.pick && f[c.key] && (
-                                <select className="fi tight" aria-label={`${c.label} for ${it.title || `item ${n + 1}`}`} value={f.finishName || ''}
-                                  onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), finishName: e.target.value } }))}>
-                                  <option value="">Choose a finish…</option>
-                                  {Object.entries(FINISHES).map(([g, list]) => <optgroup key={g} label={g}>{list.map((x) => <option key={x} value={x}>{x}</option>)}</optgroup>)}
-                                </select>
-                              )}
                             </div>
                           );
                         })}
