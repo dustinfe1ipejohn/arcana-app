@@ -240,9 +240,10 @@ label.meta { display: block; margin-bottom: 6px; }
 /* In the pane: Next step first, then client, project, files, then owner and history */
 .tpane > .stack { display: contents; }
 .tpane > .stack:first-child > section { order: 1; }
-.tpane > .stack:last-child > section:nth-child(1) { order: 0; }
-.tpane > .stack:last-child > section:nth-child(2) { order: 2; }
-.tpane > .stack:last-child > section:nth-child(3) { order: 3; }
+.tpane .tp-next { order: 0; }
+.tpane .jq { order: 0; }
+.tpane .tp-owner { order: 2; }
+.tpane .tp-notes { order: 3; }
 /* Stage columns step from neutral to green as an inquiry moves toward a signed job */
 .col-new   { background: #F4F3F1; border-top: 3px solid #CFCAC3; }
 .col-talk  { background: #EFF1EB; border-top: 3px solid #B3BFA9; }

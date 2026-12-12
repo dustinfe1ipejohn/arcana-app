@@ -4,6 +4,9 @@ import { clock, stageName } from '../../lib/leads.js';
 import Actions from './Actions.js';
 import AddFiles from './AddFiles.js';
 import { DeleteLead } from './Trash.js';
+import JobQuestions from './JobQuestions.js';
+import { checksFor } from '../../lib/proposals.js';
+import './[ref]/proposal/gen.css';
 import { dropboxReady, thumbnails } from '../../lib/dropbox.js';
 
 // The whole ticket, shown in the board's right-hand pane: client, project, files, next step, owner, notes and history.
@@ -19,6 +22,7 @@ export default async function TicketPane({ r }) {
     ? await thumbnails(`${r.dropbox_folder}/01_Intake`, r.file_names.map((name) => ({ name })), 'w256h256').catch(() => [])
     : [];
   const shown = new Set(thumbs.map((t) => t.name));
+  const jq = r.stage !== 'lost' ? await checksFor(r.id).catch(() => null) : null;
   return (
     <>
       <div className="tp-head">
@@ -72,7 +76,7 @@ export default async function TicketPane({ r }) {
         </div>
 
         <div className="stack" style={{ gap: 20 }}>
-          <section className="box">
+          <section className="box tp-next">
             <div className="meta">Next step</div>
             {r.stage !== 'lost' && (
               // Always reachable: the main step at Ready to quote, a secondary one before that.
@@ -82,7 +86,8 @@ export default async function TicketPane({ r }) {
             )}
             <Actions r={r} back="board" />
           </section>
-          <section className="box">
+          {jq && <JobQuestions key={r.ref} refId={r.ref} initial={jq.checks} locked={jq.locked} />}
+          <section className="box tp-owner">
             <div className="meta">Callback owner</div>
             <form method="post" action="/api/leads" className="pills">
               <input type="hidden" name="ref" value={r.ref} /><input type="hidden" name="back" value="board" /><input type="hidden" name="op" value="owner" />
@@ -91,7 +96,7 @@ export default async function TicketPane({ r }) {
               ))}
             </form>
           </section>
-          <section className="box">
+          <section className="box tp-notes">
             <div className="meta">Notes and history</div>
             <form method="post" action="/api/leads" className="stack">
               <input type="hidden" name="ref" value={r.ref} /><input type="hidden" name="back" value="board" /><input type="hidden" name="op" value="note" />

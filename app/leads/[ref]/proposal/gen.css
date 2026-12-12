@@ -195,3 +195,11 @@
 .pg-fin > label { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
 .pg-fin select { max-width: 360px; }
 .pg-dims-ons { flex-wrap: wrap; gap: 4px 22px; }
+
+/* Job questions on the inquiry ticket */
+.jq { gap: 10px; }
+.jq .pg-qcols { column-count: 2; column-gap: 16px; }
+.jq-toggle { border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink); font: inherit; display: inline-flex; align-items: baseline; gap: 6px; }
+.jq-toggle span { font-size: 12px; color: var(--mute); }
+@media (max-width: 1200px) { .jq .pg-qcols { column-count: 1; } }
+.jq > div:first-child .sub { display: inline !important; }
