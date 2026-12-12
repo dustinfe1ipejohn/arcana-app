@@ -169,3 +169,8 @@
 .pg-prep .gopt { min-height: 34px; }
 .pg-approve { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 3px; background: #FFF6E5; color: #7A4B00; font-size: 13px; line-height: 1.4; }
 .pg-approve.ok { background: #E8F5EC; color: #1F6B3A; }
+
+/* Follow-up questions sit nested under the answer that opened them */
+.qrow.qsub { margin-left: 10px; padding-left: 10px !important; border-left: 2px solid #C9BEDD; border-top-color: transparent !important; background: rgba(91, 58, 140, .035); }
+.qrow.qsub + .qrow:not(.qsub) { margin-top: 2px; }
+.qfrom { color: #5B3A8C; font-size: 11px; }

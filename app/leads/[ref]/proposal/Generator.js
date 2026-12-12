@@ -257,8 +257,8 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                     <h3 className="sec-h">{title}</h3><span className="sub">{note}</span>
                   </div>
                   {rows.map((c) => (
-                    <div key={c.key} className="qrow">
-                      <span style={{ fontSize: 14, fontWeight: 400 }}>{c.label}</span>
+                    <div key={c.key} className={`qrow${c.parent ? ' qsub' : ''}`}>
+                      <span style={{ fontSize: 14, fontWeight: 400 }}>{c.parent && <span className="qfrom">{k[c.parent]} → </span>}{c.label}</span>
                       <div className="pg-row" style={{ gap: 6 }}>
                         {c.opts.map((o) => <button key={o[0]} type="button" className={`gopt${k[c.key] === o[0] ? ' on' : ''}`} onClick={() => setCheck(c.key, o[0])}>{o[0]}</button>)}
                       </div>
