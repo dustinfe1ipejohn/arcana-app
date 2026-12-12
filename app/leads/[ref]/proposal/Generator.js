@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { CHECKS, SECTIONS, derive, money } from '../../../../lib/proposalModel.js';
+import { CHECKS, SECTIONS, derive, money, titleCase, titleLines } from '../../../../lib/proposalModel.js';
 import IntakePane from './IntakePane.js';
 
 // Timeline choices for Payments and terms (shown on the client's proposal as "Estimated … from signing").
@@ -116,20 +116,20 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                   <button type="button" className="pg-item-head" onClick={toggle} aria-expanded={isOpen}>
                     <span className="chev" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
                     <span className="n">Item {n + 1}</span>
-                    <span className="t">{it.title || <i>Untitled</i>}</span>
+                    <span className="t">{it.title ? titleCase(it.title) : <i>Untitled</i>}</span>
                     <span className="q">{it.qty ? `× ${it.qty}` : ''}</span>
                     <span className="p">{it.price ? money(Number(String(it.price).replace(/[^\d.]/g, '')) || 0) : '—'}</span>
                   </button>
                   {isOpen && (
                     <div className="pg-item-body">
                       <div className="pg-fields" style={{ gridTemplateColumns: 'minmax(0,1fr) 90px 130px' }}>
-                        <div><label htmlFor={`it-${it.id}`}>Item</label><input id={`it-${it.id}`} className="fi" placeholder="e.g. Floating shelves" value={it.title} onChange={(e) => setItem(it.id, (x) => ({ ...x, title: e.target.value }))} /></div>
+                        <div><label htmlFor={`it-${it.id}`}>Item</label><input id={`it-${it.id}`} className="fi" placeholder="e.g. Floating shelves" value={it.title} onChange={(e) => setItem(it.id, (x) => ({ ...x, title: e.target.value }))} onBlur={() => setItem(it.id, (x) => ({ ...x, title: titleCase(x.title) }))} /></div>
                         <div><label htmlFor={`q-${it.id}`}>Qty</label><input id={`q-${it.id}`} className="fi" placeholder="1 or lot" value={it.qty} onChange={(e) => setItem(it.id, (x) => ({ ...x, qty: e.target.value }))} /></div>
                         <div><label htmlFor={`p-${it.id}`}>Price</label><input id={`p-${it.id}`} className="fi" inputMode="decimal" placeholder="$" value={it.price} onChange={(e) => setItem(it.id, (x) => ({ ...x, price: e.target.value }))} /></div>
                       </div>
                       <div>
-                        <label className="pg-lbl" htmlFor={`bl-${it.id}`}>Details · one bullet per line</label>
-                        <textarea id={`bl-${it.id}`} className="fi" rows={Math.max(3, (it.bullets || '').split('\n').length + 1)} placeholder={'48" W × 10" D × 1-½" T\nBaltic birch, hardwood edgebanding\nSatin conversion varnish finish'} value={it.bullets || ''} onChange={(e) => setItem(it.id, (x) => ({ ...x, bullets: e.target.value }))} />
+                        <label className="pg-lbl" htmlFor={`bl-${it.id}`}>Details · one bullet per line · Title Case is applied for you</label>
+                        <textarea id={`bl-${it.id}`} className="fi" rows={Math.max(3, (it.bullets || '').split('\n').length + 1)} placeholder={'48" W × 10" D × 1-½" T\nBaltic birch, hardwood edgebanding\nSatin conversion varnish finish'} value={it.bullets || ''} onChange={(e) => setItem(it.id, (x) => ({ ...x, bullets: e.target.value }))} onBlur={() => setItem(it.id, (x) => ({ ...x, bullets: titleLines(x.bullets) }))} />
                       </div>
                       <div className="pg-row" style={{ gap: 6 }}>
                         {n > 0 && <button type="button" className="btn tight" onClick={() => moveItem(it.id, -1)}>Move up</button>}
