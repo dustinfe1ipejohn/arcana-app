@@ -163,3 +163,9 @@
 .pannable { cursor: grab; user-select: none; -webkit-user-select: none; }
 .pannable.panning { cursor: grabbing; }
 .pannable img { -webkit-user-drag: none; pointer-events: none; }
+
+/* Prepared by + second sign-off */
+.pg-prep { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 4px; }
+.pg-prep .gopt { min-height: 34px; }
+.pg-approve { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 3px; background: #FFF6E5; color: #7A4B00; font-size: 13px; line-height: 1.4; }
+.pg-approve.ok { background: #E8F5EC; color: #1F6B3A; }

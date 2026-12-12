@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { CHECKS, SECTIONS, derive, money, titleCase, titleLines } from '../../../../lib/proposalModel.js';
+import { CHECKS, SECTIONS, approvalKey, derive, money, titleCase, titleLines } from '../../../../lib/proposalModel.js';
 import IntakePane from './IntakePane.js';
 
 // Timeline choices for Payments and terms (shown on the client's proposal as "Estimated … from signing").
@@ -9,7 +9,7 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-US', { timeZone: 'Americ
 
 // The Proposal Generator: items (a title, qty, price and bullet lines), the job questions and payment terms.
 // Left: the files. Middle: the proposal. Right: totals, job questions, deposit link and Send. Changes save on their own.
-export default function Generator({ refId, lead, files = [], filesNote = '', initial, status: initialStatus, preview }) {
+export default function Generator({ refId, lead, files = [], filesNote = '', initial, status: initialStatus, preview, me, partners = ['Dustin', 'Jack'] }) {
   const [d, setD] = useState(initial);
   const [status, setStatus] = useState(initialStatus);
   const [save, setSave] = useState('saved'); // saved | dirty | saving | error
@@ -81,6 +81,23 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
   const setHw = (id, patch) => set({ hw: d.hw.map((h) => (h.id === id ? { ...h, ...patch } : h)) });
 
   const ready = v.missing.length === 0;
+  // Second sign-off: the partner who didn't prepare it approves this exact version.
+  const others = partners.filter((n) => n !== d.preparedBy);
+  const other = others.length === 1 ? others[0] : 'Another partner';
+  const approvedNow = !!status.approvedKey && status.approvedKey === approvalKey(d);
+  const changedSince = !!status.approvedKey && !approvedNow && !!status.approvedBy;
+  const canApprove = ready && !!d.preparedBy && me !== d.preparedBy && !approvedNow && !locked;
+  async function approve() {
+    setBusy(true); setMsg(null);
+    try {
+      await post('save');
+      const res = await fetch('/api/proposals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: refId, op: 'approve', data: d }) });
+      const j = await res.json().catch(() => ({ ok: false, error: 'Something went wrong.' }));
+      if (!j.ok) setMsg({ kind: 'err', text: j.error });
+      else { setStatus((x) => ({ ...x, approvedBy: j.approvedBy, approvedAt: j.approvedAt, approvedKey: j.approvedKey })); setMsg({ kind: 'ok', text: `Approved. ${d.preparedBy} can send it now.` }); }
+    } catch { /* shown */ }
+    setBusy(false);
+  }
   const saveText = { saved: 'All changes saved', dirty: 'Saving…', saving: 'Saving…', error: 'Not saved' }[save];
   const [origin, setOrigin] = useState('');
   useEffect(() => setOrigin(window.location.origin), []);
@@ -106,6 +123,11 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
               <div><label htmlFor="g-title">Proposal title</label><input id="g-title" className="fi" value={d.title} onChange={(e) => set({ title: e.target.value })} /></div>
               <div><label htmlFor="g-for">Prepared for</label><input id="g-for" className="fi" value={d.preparedFor} onChange={(e) => set({ preparedFor: e.target.value })} /></div>
               <div><label htmlFor="g-addr">Site address</label><input id="g-addr" className="fi" value={d.address} onChange={(e) => set({ address: e.target.value })} /></div>
+            </div>
+            <div className="pg-prep">
+              <span className="pg-lbl" style={{ margin: 0 }}>Prepared by</span>
+              {partners.map((n) => <button key={n} type="button" className={`gopt${d.preparedBy === n ? ' on' : ''}`} onClick={() => set({ preparedBy: d.preparedBy === n ? '' : n })}>{n}</button>)}
+              {d.preparedBy && <span className="sub" style={{ fontSize: 12 }}>{other} approves before it can be sent</span>}
             </div>
           </section>
 
@@ -274,20 +296,30 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
           <section className="pg-box">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
               <div className="meta">Before it can be sent</div>
-              <span className="sub" style={{ fontSize: 13 }}>{v.missing.length ? `${v.missing.length} open` : 'All set'}</span>
+              <span className="sub" style={{ fontSize: 13 }}>{v.missing.length ? `${v.missing.length} open` : approvedNow ? 'All set' : 'Needs approval'}</span>
             </div>
             {v.missing.slice(0, 8).map((m) => <div key={m} style={{ fontSize: 14, display: 'flex', gap: 8, alignItems: 'center' }}><span aria-hidden="true" className="dot" />{m}</div>)}
             {v.missing.length > 8 && <div className="sub">and {v.missing.length - 8} more</div>}
+            {!locked && ready && d.preparedBy && (
+              <div className={`pg-approve${approvedNow ? ' ok' : ''}`}>
+                {approvedNow ? <>✓ Approved by {status.approvedBy} · {when(status.approvedAt)}</>
+                  : canApprove ? <>
+                      <span>{changedSince ? `Changed since ${status.approvedBy} approved. ` : ''}{d.preparedBy} prepared this. Check it, then approve.</span>
+                      <button type="button" className="btn tight solid" disabled={busy} onClick={approve}>Approve as {me}</button>
+                    </>
+                  : <span>{changedSince ? `Changed since ${status.approvedBy} approved, so it needs approving again. ` : ''}Waiting for {other} to approve. {other} opens this page and presses Approve.</span>}
+              </div>
+            )}
             {!locked && (
               <>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 8 }}>
                   <button type="button" className="btn" style={{ justifyContent: 'center' }} disabled={save === 'saving'} onClick={saveNow}>{save === 'saving' ? 'Saving…' : justSaved ? 'Saved ✓' : 'Save'}</button>
-                  <button type="button" className={`btn ${ready && !busy ? 'solid' : 'off'}`} disabled={!ready || busy} onClick={send} style={{ justifyContent: 'center' }}
-                    title={!ready ? 'Answer the open items first' : ''}>
+                  <button type="button" className={`btn ${ready && approvedNow && !busy ? 'solid' : 'off'}`} disabled={!ready || !approvedNow || busy} onClick={send} style={{ justifyContent: 'center' }}
+                    title={!ready ? 'Answer the open items first' : !approvedNow ? `Needs ${other}'s approval` : ''}>
                     {busy ? 'Sending…' : confirmSend ? `Press again to send to ${lead.email || 'the client'}` : status.version ? `Send V${status.version + 1}` : 'Send'}
                   </button>
                 </div>
-                {!ready && <span className="sub" style={{ fontSize: 12 }}>Send unlocks once the open items above are answered.</span>}
+                {(!ready || !approvedNow) && <span className="sub" style={{ fontSize: 12 }}>{!ready ? 'Send unlocks once the open items above are answered' : `Send unlocks once ${other} approves`}.</span>}
                 {confirmSend && <button type="button" className="btn full" style={{ justifyContent: 'center' }} onClick={() => setConfirmSend(false)}>Cancel</button>}
               </>
             )}

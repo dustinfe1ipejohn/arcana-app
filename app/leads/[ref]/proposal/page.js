@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { requireUser } from '../../../../lib/auth.js';
+import { requireUser, people } from '../../../../lib/auth.js';
 import { stageName } from '../../../../lib/leads.js';
 import { proposalFor, isPreview } from '../../../../lib/proposals.js';
 import { dropboxReady, listIntake } from '../../../../lib/dropbox.js';
@@ -28,6 +28,7 @@ export default async function ProposalPage({ params }) {
   const status = {
     status: p.status, version: p.version, sentAt: p.sent_at && new Date(p.sent_at).toISOString(), sentTo: p.sent_to, viewedAt: p.viewed_at && new Date(p.viewed_at).toISOString(),
     signedAt: p.signed_at && new Date(p.signed_at).toISOString(), signedName: p.signed_name, token: p.token,
+    approvedBy: p.approved_by, approvedAt: p.approved_at && new Date(p.approved_at).toISOString(), approvedKey: p.approved_key || '',
   };
   return (
     <>
@@ -45,6 +46,8 @@ export default async function ProposalPage({ params }) {
         initial={p.data}
         status={status}
         preview={isPreview()}
+        me={who}
+        partners={people()}
       />
     </>
   );
