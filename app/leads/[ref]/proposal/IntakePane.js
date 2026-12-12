@@ -1,17 +1,18 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import PdfView from './PdfView.js';
 
 const VIEW = /\.(pdf|jpe?g|png|gif|webp)$/i;
 const isPdf = (n) => /\.pdf$/i.test(n);
 const kb = (b) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
 const day = (d) => (d ? new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' }) : '');
 
-// The open file, with zoom. PDFs use the browser's own viewer at the chosen zoom (Chrome, Edge, Firefox);
-// images scale here. Full screen gives a drawing the whole window.
-const STEPS = [50, 75, 100, 125, 150, 200, 300, 400];
+// The open file, with zoom. PDFs are drawn in the app (pdf.js) and images scale here, so zoom works in every browser. Full screen gives a drawing the whole window.
+const STEPS = [50, 75, 100, 125, 150, 200, 300, 400, 600, 800, 1000];
 function Viewer({ name, src }) {
   const [z, setZ] = useState(0); // 0 = fit
+  const setZoom = (n) => setZ(n === 100 ? 100 : n);
   const [full, setFull] = useState(false);
   const [nat, setNat] = useState(null);
   const wrap = useRef(null);
@@ -34,7 +35,6 @@ function Viewer({ name, src }) {
   };
   // Images: fit = scale to the box width; otherwise a % of the image's real size.
   const imgStyle = z && nat ? { width: Math.round(nat.w * z / 100) } : { width: '100%', height: '100%', objectFit: 'contain' };
-  const pdfSrc = `${src}#${z ? `zoom=${z}` : 'view=FitH'}`;
   const bar = (
     <div className="pg-vbar">
       <span className="sub" style={{ flex: 1, minWidth: 80, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
@@ -47,7 +47,7 @@ function Viewer({ name, src }) {
     </div>
   );
   const body = pdf
-    ? <iframe key={pdfSrc} className="pg-view" src={pdfSrc} title={name} />
+    ? <PdfView key={name} src={src} zoom={z} setZoom={setZoom} className="pg-view" />
     : (
       <div ref={wrap} className={`pg-imgwrap${z ? ' zoomed' : ''}`} onClick={(e) => {
         if (z) return;
