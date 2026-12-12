@@ -18,6 +18,8 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
   const locked = status.status === 'signed';
 
   const v = useMemo(() => derive(d), [d]);
+  // Items start folded (title, qty, price on one line) except ones with no title yet; click to open and edit.
+  const [openItems, setOpenItems] = useState(() => new Set((initial.items || []).filter((it) => !it.title).map((it) => it.id)));
   const set = (patch) => setD((x) => ({ ...x, ...patch }));
   const setItem = (id, fn) => setD((x) => ({ ...x, items: x.items.map((it) => (it.id === id ? fn(it) : it)) }));
 
@@ -53,6 +55,7 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
   const addItem = () => {
     const id = d.nextId;
     setD((x) => ({ ...x, nextId: id + 1, items: [...x.items, { id, title: '', qty: '1', price: '', bullets: '' }] }));
+    setOpenItems((o) => new Set([...o, id]));
     setTimeout(() => document.getElementById(`it-${id}`)?.focus(), 50);
   };
   const removeItem = (id) => setD((x) => ({ ...x, items: x.items.filter((it) => it.id !== id) }));
@@ -98,26 +101,48 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
             </div>
           </section>
 
-          {d.items.map((it, n) => (
-            <section key={it.id} className="pg-box" aria-label={it.title || `Item ${n + 1}`}>
-              <div className="pg-fields" style={{ gridTemplateColumns: 'minmax(0,1fr) 90px 130px' }}>
-                <div><label htmlFor={`it-${it.id}`}>Item {n + 1}</label><input id={`it-${it.id}`} className="fi" placeholder="e.g. Floating shelves" value={it.title} onChange={(e) => setItem(it.id, (x) => ({ ...x, title: e.target.value }))} /></div>
-                <div><label htmlFor={`q-${it.id}`}>Qty</label><input id={`q-${it.id}`} className="fi" placeholder="1 or lot" value={it.qty} onChange={(e) => setItem(it.id, (x) => ({ ...x, qty: e.target.value }))} /></div>
-                <div><label htmlFor={`p-${it.id}`}>Price</label><input id={`p-${it.id}`} className="fi" inputMode="decimal" placeholder="$" value={it.price} onChange={(e) => setItem(it.id, (x) => ({ ...x, price: e.target.value }))} /></div>
-              </div>
-              <div>
-                <label className="pg-lbl" htmlFor={`bl-${it.id}`}>Details · one bullet per line</label>
-                <textarea id={`bl-${it.id}`} className="fi" rows={Math.max(3, (it.bullets || '').split('\n').length + 1)} placeholder={'48" W × 10" D × 1-½" T\nBaltic birch, hardwood edgebanding\nSatin conversion varnish finish'} value={it.bullets || ''} onChange={(e) => setItem(it.id, (x) => ({ ...x, bullets: e.target.value }))} />
-              </div>
-              <div className="pg-row" style={{ gap: 6 }}>
-                {n > 0 && <button type="button" className="btn" onClick={() => moveItem(it.id, -1)}>Move up</button>}
-                {n < d.items.length - 1 && <button type="button" className="btn" onClick={() => moveItem(it.id, 1)}>Move down</button>}
-                <button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={() => removeItem(it.id)}>Remove item</button>
-              </div>
-            </section>
-          ))}
+          <section className="pg-box" aria-label="Scope of work">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+              <h2 style={{ fontSize: 16 }}>Scope of work</h2>
+              <span className="sub" style={{ fontSize: 13 }}>{d.items.length ? `${d.items.length} item${d.items.length === 1 ? '' : 's'} · ${money(v.subtotal)}` : 'Add the first item'}</span>
+            </div>
+            {d.items.map((it, n) => {
+              const isOpen = openItems.has(it.id);
+              const toggle = () => setOpenItems((o) => { const x = new Set(o); x.has(it.id) ? x.delete(it.id) : x.add(it.id); return x; });
+              return (
+                <div key={it.id} className={`pg-item${isOpen ? ' open' : ''}`}>
+                  <button type="button" className="pg-item-head" onClick={toggle} aria-expanded={isOpen}>
+                    <span className="chev" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+                    <span className="n">Item {n + 1}</span>
+                    <span className="t">{it.title || <i>Untitled</i>}</span>
+                    <span className="q">{it.qty ? `× ${it.qty}` : ''}</span>
+                    <span className="p">{it.price ? money(Number(String(it.price).replace(/[^\d.]/g, '')) || 0) : '—'}</span>
+                  </button>
+                  {isOpen && (
+                    <div className="pg-item-body">
+                      <div className="pg-fields" style={{ gridTemplateColumns: 'minmax(0,1fr) 90px 130px' }}>
+                        <div><label htmlFor={`it-${it.id}`}>Item</label><input id={`it-${it.id}`} className="fi" placeholder="e.g. Floating shelves" value={it.title} onChange={(e) => setItem(it.id, (x) => ({ ...x, title: e.target.value }))} /></div>
+                        <div><label htmlFor={`q-${it.id}`}>Qty</label><input id={`q-${it.id}`} className="fi" placeholder="1 or lot" value={it.qty} onChange={(e) => setItem(it.id, (x) => ({ ...x, qty: e.target.value }))} /></div>
+                        <div><label htmlFor={`p-${it.id}`}>Price</label><input id={`p-${it.id}`} className="fi" inputMode="decimal" placeholder="$" value={it.price} onChange={(e) => setItem(it.id, (x) => ({ ...x, price: e.target.value }))} /></div>
+                      </div>
+                      <div>
+                        <label className="pg-lbl" htmlFor={`bl-${it.id}`}>Details · one bullet per line</label>
+                        <textarea id={`bl-${it.id}`} className="fi" rows={Math.max(3, (it.bullets || '').split('\n').length + 1)} placeholder={'48" W × 10" D × 1-½" T\nBaltic birch, hardwood edgebanding\nSatin conversion varnish finish'} value={it.bullets || ''} onChange={(e) => setItem(it.id, (x) => ({ ...x, bullets: e.target.value }))} />
+                      </div>
+                      <div className="pg-row" style={{ gap: 6 }}>
+                        {n > 0 && <button type="button" className="btn tight" onClick={() => moveItem(it.id, -1)}>Move up</button>}
+                        {n < d.items.length - 1 && <button type="button" className="btn tight" onClick={() => moveItem(it.id, 1)}>Move down</button>}
+                        <button type="button" className="btn tight" onClick={toggle}>Done</button>
+                        <button type="button" className="btn tight ct-del" style={{ marginLeft: 'auto' }} onClick={() => removeItem(it.id)}>Remove item</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            <div><button type="button" className="gadd" onClick={addItem}>+ Add item</button></div>
+          </section>
 
-          <div><button type="button" className="gadd" onClick={addItem}>+ Add item</button></div>
 
           <section className="pg-box" aria-label="Payments and terms">
             <h2 style={{ fontSize: 16 }}>Payments and terms</h2>
@@ -148,10 +173,8 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
               <textarea id="g-msg" className="fi" rows={3} placeholder="Thanks for the chance to quote… Your proposal is ready to review." value={d.message} onChange={(e) => set({ message: e.target.value })} />
             </div>
           </section>
-        </main>
 
-        <aside className="pg-side">
-          <section className="pg-box">
+          <section className="pg-box pg-total" aria-label="Total">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
               <div className="meta">Total</div>
               <a href={`/leads/${refId}/proposal/preview`} target="_blank" rel="noreferrer" style={{ fontSize: 13 }}>Preview client page ↗</a>
@@ -163,6 +186,9 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
               {v.payments.map((p) => <Fragment key={p.key}><span className="sub" style={{ fontSize: 13 }}>{p.label}</span><span className="sub" style={{ fontSize: 13 }}>{money(p.amount)}</span></Fragment>)}
             </div>
           </section>
+        </main>
+
+        <aside className="pg-side">
 
           <section className="pg-box pg-qbox" aria-label="Job questions">
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
