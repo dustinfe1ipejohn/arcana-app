@@ -182,3 +182,11 @@
 .pg-icheck label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; min-height: 28px; }
 .pg-icheck input[type="checkbox"] { width: 16px; height: 16px; accent-color: #5B3A8C; }
 .pg-icheck select { flex: 1; min-width: 180px; max-width: 320px; font-size: 13px; padding: 5px 8px; }
+
+/* Item dimensions */
+.pg-dims { display: flex; flex-direction: column; gap: 6px; }
+.pg-dims-on { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; min-height: 28px; align-self: flex-start; }
+.pg-dims-on input { width: 16px; height: 16px; accent-color: #5B3A8C; }
+.pg-dims-row { display: grid; grid-template-columns: repeat(3, minmax(0, 110px)) minmax(0, 1fr); gap: 8px; align-items: end; }
+.pg-dims-row label { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); display: block; margin-bottom: 4px; }
+.pg-dims-prev { font-size: 12px; padding-bottom: 10px; }

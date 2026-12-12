@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { CHECKS, FINISHES, ITEM_CHECKS, SECTIONS, approvalKey, derive, money, normalizeChecks, titleCase, titleLines } from '../../../../lib/proposalModel.js';
+import { CHECKS, FINISHES, ITEM_CHECKS, SECTIONS, dimsLine, approvalKey, derive, money, normalizeChecks, titleCase, titleLines } from '../../../../lib/proposalModel.js';
 import IntakePane from './IntakePane.js';
 
 // Timeline choices for Payments and terms (shown on the client's proposal as "Estimated … from signing").
@@ -155,9 +155,22 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                         <div><label htmlFor={`q-${it.id}`}>Qty</label><input id={`q-${it.id}`} className="fi" placeholder="1 or lot" value={it.qty} onChange={(e) => setItem(it.id, (x) => ({ ...x, qty: e.target.value }))} /></div>
                         <div><label htmlFor={`p-${it.id}`}>Price</label><input id={`p-${it.id}`} className="fi" inputMode="decimal" placeholder="$" value={it.price} onChange={(e) => setItem(it.id, (x) => ({ ...x, price: e.target.value }))} /></div>
                       </div>
+                      <div className="pg-dims">
+                        <label className="pg-dims-on"><input type="checkbox" checked={!!(it.flags || {}).dims} onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), dims: e.target.checked } }))} /> Dimensions</label>
+                        {(it.flags || {}).dims && (
+                          <div className="pg-dims-row">
+                            {[['dimL', 'Length'], ['dimW', 'Width'], ['dimH', 'Height']].map(([k2, lab]) => (
+                              <div key={k2}><label htmlFor={`${k2}-${it.id}`}>{lab}</label>
+                                <input id={`${k2}-${it.id}`} className="fi" inputMode="decimal" placeholder='in.' value={(it.flags || {})[k2] || ''}
+                                  onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), [k2]: e.target.value } }))} /></div>
+                            ))}
+                            <span className="sub pg-dims-prev">{dimsLine(it) || 'Numbers are read as inches'}</span>
+                          </div>
+                        )}
+                      </div>
                       <div>
-                        <label className="pg-lbl" htmlFor={`bl-${it.id}`}>Details · one bullet per line · Title Case is applied for you</label>
-                        <textarea id={`bl-${it.id}`} className="fi" rows={Math.max(3, (it.bullets || '').split('\n').length + 1)} placeholder={'48" W × 10" D × 1-½" T\nBaltic birch, hardwood edgebanding\nSatin conversion varnish finish'} value={it.bullets || ''} onChange={(e) => setItem(it.id, (x) => ({ ...x, bullets: e.target.value }))} onBlur={() => setItem(it.id, (x) => ({ ...x, bullets: titleLines(x.bullets) }))} />
+                        <label className="pg-lbl" htmlFor={`bl-${it.id}`}>Additional notes</label>
+                        <textarea id={`bl-${it.id}`} className="fi" rows={Math.max(3, (it.bullets || '').split('\n').length + 1)} placeholder={'Baltic birch, hardwood edgebanding\nWelded and ground smooth'} value={it.bullets || ''} onChange={(e) => setItem(it.id, (x) => ({ ...x, bullets: e.target.value }))} onBlur={() => setItem(it.id, (x) => ({ ...x, bullets: titleLines(x.bullets) }))} />
                       </div>
                       <div className="pg-ichecks" role="group" aria-label="Include on this item">
                         <span className="pg-lbl" style={{ margin: 0 }}>Include on this item</span>
