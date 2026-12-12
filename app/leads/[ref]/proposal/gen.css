@@ -65,3 +65,26 @@
 .pg-file.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 .pg-view { width: 100%; height: 72vh; border: 1px solid var(--line); border-radius: 3px; background: #F4F3F1; display: block; }
 .pg-view.img { height: auto; max-height: 72vh; object-fit: contain; }
+
+/* Job questions: two columns, label above its options, so the whole set fits without scrolling far */
+.pg-qcols { column-count: 2; column-gap: 28px; }
+.pg-qsec { break-inside: avoid-column; display: flex; flex-direction: column; padding-top: 10px; }
+.pg-qsec .sec-h { padding-bottom: 4px; }
+.pg-qsec > div:first-child { padding-bottom: 2px !important; }
+.pg-qsec > div:first-child .sub { display: none; }
+.pg-qcols .qrow { grid-template-columns: 1fr; gap: 6px; padding: 8px 0; break-inside: avoid; }
+.pg-qcols .qrow > span { font-size: 13px !important; color: var(--ink2); }
+.pg-qcols .gopt { min-height: 34px; padding: 0 10px; font-size: 12.5px; }
+@media (max-width: 1100px) { .pg-qcols { column-count: 1; } }
+
+/* File viewer with zoom */
+.pg-vbar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; }
+.pg-vbar button { min-width: 32px; height: 30px; border: 1px solid var(--line2); background: #fff; border-radius: 3px; font: 400 13px/1 'DM Sans', sans-serif; cursor: pointer; padding: 0 8px; color: var(--ink); }
+.pg-vbar button:hover { border-color: var(--ink); }
+.pg-vbar .z { min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink2); }
+.pg-imgwrap { width: 100%; height: 72vh; overflow: auto; border: 1px solid var(--line); border-radius: 3px; background: #F4F3F1; cursor: zoom-in; }
+.pg-imgwrap.zoomed { cursor: grab; }
+.pg-imgwrap img { display: block; margin: 0 auto; max-width: none; }
+.pg-full { position: fixed; inset: 0; z-index: 50; background: rgba(35,31,32,.55); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.pg-full .pg-fbox { flex: 1; background: #fff; border-radius: 4px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.pg-full .pg-view, .pg-full .pg-imgwrap { height: auto; flex: 1; min-height: 0; }

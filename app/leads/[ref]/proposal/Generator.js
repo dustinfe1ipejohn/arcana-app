@@ -6,7 +6,7 @@ import IntakePane from './IntakePane.js';
 const when = (d) => (d ? new Date(d).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 
 // The Proposal Generator: items (a title, qty, price and bullet lines), the job questions and payment terms.
-// The right column shows how it reads on the client's proposal. Changes save on their own.
+// The right column has the totals, the deposit link and Send. Changes save on their own.
 export default function Generator({ refId, lead, files = [], filesNote = '', initial, status: initialStatus, preview }) {
   const [d, setD] = useState(initial);
   const [status, setStatus] = useState(initialStatus);
@@ -124,10 +124,12 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
               <h2 style={{ fontSize: 16 }}>Job questions</h2>
               <span className="sub" style={{ fontSize: 13 }}>Apply to the whole job · questions that don't apply stay hidden</span>
             </div>
+            <div className="pg-qcols">
             {SECTIONS.map(([key, title, note]) => {
               const rows = CHECKS.filter((c) => c.sec === key && (!c.show || c.show(k)));
+              if (!rows.length) return null;
               return (
-                <div key={key} style={{ display: 'flex', flexDirection: 'column', paddingTop: 12 }}>
+                <div key={key} className="pg-qsec">
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, paddingBottom: 8 }}>
                     <h3 className="sec-h">{title}</h3><span className="sub">{note}</span>
                   </div>
@@ -142,6 +144,7 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                 </div>
               );
             })}
+            </div>
             {showHw && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 0', borderTop: '1px solid var(--line)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
@@ -195,33 +198,14 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
         <aside className="pg-side">
           <section className="pg-box">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-              <div className="meta">How it reads on the proposal</div>
+              <div className="meta">Total</div>
               <a href={`/leads/${refId}/proposal/preview`} target="_blank" rel="noreferrer" style={{ fontSize: 13 }}>Preview client page ↗</a>
             </div>
-            {v.lines.length === 0 && <div className="sub" style={{ fontSize: 13 }}>Add an item to start.</div>}
-            {v.lines.map((l) => (
-              <div key={l.id} className="rd">
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 14 }}>
-                  <span><span style={{ fontWeight: 500 }}>{l.qty} {l.title}</span>{l.area ? <span className="sub"> · {l.area}</span> : null}</span>
-                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>{l.price ? money(l.price) : '—'}</span>
-                </div>
-                {l.size && <div className="li">{l.size}</div>}
-                {l.bullets.map((b, i) => <div key={i} className="li">· {b}</div>)}
-              </div>
-            ))}
-            <div className="rd"><div style={{ fontSize: 14, fontWeight: 500 }}>Included</div>{v.included.length ? v.included.map((x, i) => <div key={i} className="li">· {x}</div>) : <div className="li">—</div>}</div>
-            <div className="rd"><div style={{ fontSize: 14, fontWeight: 500 }}>Exclusions</div>{v.excluded.map((x, i) => <div key={i} className="li">· {x}</div>)}</div>
-            <div className="rd">
-              <div style={{ fontSize: 14, fontWeight: 500 }}>Client sign-offs</div>
-              <div className="pg-row" style={{ gap: 6, alignItems: 'center' }}>{v.gates.map((g, i) => <span key={g} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span className="gate">{g}</span>{i < v.gates.length - 1 && <span aria-hidden="true" style={{ color: '#8A8783' }}>→</span>}</span>)}</div>
-            </div>
-            <div className="rd">
-              <div className="tot">
-                <span>Subtotal</span><span>{money(v.subtotal)}</span>
-                <span>{d.taxExempt ? 'Tax (exempt)' : 'NYC sales tax'}</span><span>{money(v.tax)}</span>
-                <b>Contract total</b><b>{money(v.total)}</b>
-                {v.payments.map((p) => <Fragment key={p.key}><span className="sub" style={{ fontSize: 13 }}>{p.label}</span><span className="sub" style={{ fontSize: 13 }}>{money(p.amount)}</span></Fragment>)}
-              </div>
+            <div className="tot">
+              <span>Subtotal{v.lines.length ? ` · ${v.lines.length} item${v.lines.length === 1 ? '' : 's'}` : ''}</span><span>{money(v.subtotal)}</span>
+              <span>{d.taxExempt ? 'Tax (exempt)' : 'NYC sales tax'}</span><span>{money(v.tax)}</span>
+              <b>Contract total</b><b>{money(v.total)}</b>
+              {v.payments.map((p) => <Fragment key={p.key}><span className="sub" style={{ fontSize: 13 }}>{p.label}</span><span className="sub" style={{ fontSize: 13 }}>{money(p.amount)}</span></Fragment>)}
             </div>
           </section>
 
