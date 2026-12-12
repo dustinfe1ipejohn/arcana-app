@@ -109,3 +109,19 @@
 .pg-grid .pg-box .gopt:not(.on), .pg-grid .pg-box .pg-file, .pg-grid .pg-box .gadd { background: #fff; }
 .pg-grid .gadd { background: #fff; }
 .pg-grid .pg-view, .pg-grid .pg-imgwrap { background: #fff; }
+
+/* Job questions, compact: two columns, small choice buttons */
+.pg-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(400px, 0.9fr); }
+.pg-qbox .pg-qcols { column-count: 2; column-gap: 16px; }
+.pg-qbox .pg-qsec { padding-top: 6px; }
+.pg-qbox .sec-h { font-size: 10.5px; padding-bottom: 2px; }
+.pg-qbox .qrow { padding: 5px 0; gap: 4px; }
+.pg-qbox .qrow > span { font-size: 12px !important; }
+.pg-qbox .pg-row { gap: 4px !important; }
+.pg-qbox .gopt { min-height: 26px; padding: 0 7px; font-size: 11.5px; border-radius: 2px; }
+.pg-qbox > div:first-child .sub { display: none; }
+@media (max-width: 1400px) { .pg-qbox .pg-qcols { column-count: 2; } }
+@media (max-width: 700px) { .pg-qbox .pg-qcols { column-count: 1; } }
+.pg-qbox .pg-qsec { break-inside: auto; display: block; }
+.pg-qbox .pg-qsec > div:first-child { break-after: avoid; }
+.pg-qbox .qrow { display: grid; break-inside: avoid; }
