@@ -42,6 +42,12 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
     return j;
   }
 
+  // Save right now (changes also save on their own a second after you stop typing).
+  const [justSaved, setJustSaved] = useState(false);
+  async function saveNow() {
+    try { await post('save'); setMsg(null); setJustSaved(true); setTimeout(() => setJustSaved(false), 1800); } catch { /* message already shown */ }
+  }
+
   async function send() {
     if (!confirmSend) { setConfirmSend(true); return; }
     setBusy(true); setConfirmSend(false); setMsg(null);
@@ -274,9 +280,14 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
             {v.missing.length > 8 && <div className="sub">and {v.missing.length - 8} more</div>}
             {!locked && (
               <>
-                <button type="button" className={`btn full ${ready && !busy ? 'solid' : 'off'}`} disabled={!ready || busy} onClick={send} style={{ justifyContent: 'center' }}>
-                  {busy ? 'Sending…' : !ready ? 'Answer the open items first' : confirmSend ? `Press again to send to ${lead.email || 'the client'}` : status.version ? `Send revised proposal (V${status.version + 1})` : 'Send proposal to client'}
-                </button>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 8 }}>
+                  <button type="button" className="btn" style={{ justifyContent: 'center' }} disabled={save === 'saving'} onClick={saveNow}>{save === 'saving' ? 'Saving…' : justSaved ? 'Saved ✓' : 'Save'}</button>
+                  <button type="button" className={`btn ${ready && !busy ? 'solid' : 'off'}`} disabled={!ready || busy} onClick={send} style={{ justifyContent: 'center' }}
+                    title={!ready ? 'Answer the open items first' : ''}>
+                    {busy ? 'Sending…' : confirmSend ? `Press again to send to ${lead.email || 'the client'}` : status.version ? `Send V${status.version + 1}` : 'Send'}
+                  </button>
+                </div>
+                {!ready && <span className="sub" style={{ fontSize: 12 }}>Send unlocks once the open items above are answered.</span>}
                 {confirmSend && <button type="button" className="btn full" style={{ justifyContent: 'center' }} onClick={() => setConfirmSend(false)}>Cancel</button>}
               </>
             )}

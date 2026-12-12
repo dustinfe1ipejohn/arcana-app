@@ -81,6 +81,17 @@ export default function PdfView({ src, zoom, setZoom, className }) {
     prev.current = scale;
   }, [scale]);
 
+  // Click and drag to pan (like the hand tool). Two-finger scroll pans too.
+  const drag = useRef(null);
+  const down = (e) => {
+    const el = box.current; if (!el || e.button !== 0) return;
+    if (el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight) return;
+    drag.current = { x: e.clientX, y: e.clientY, l: el.scrollLeft, t: el.scrollTop };
+    el.setPointerCapture?.(e.pointerId); el.classList.add('panning'); e.preventDefault();
+  };
+  const move = (e) => { const d = drag.current, el = box.current; if (!d || !el) return; el.scrollLeft = d.l - (e.clientX - d.x); el.scrollTop = d.t - (e.clientY - d.y); };
+  const up = (e) => { drag.current = null; box.current?.classList.remove('panning'); box.current?.releasePointerCapture?.(e.pointerId); };
+
   // Trackpad pinch / Ctrl + scroll zooms.
   useEffect(() => {
     const el = box.current; if (!el || !setZoom) return undefined;
@@ -103,7 +114,8 @@ export default function PdfView({ src, zoom, setZoom, className }) {
           <button type="button" disabled={pageNo >= doc.numPages} onClick={() => setPageNo(pageNo + 1)} aria-label="Next page">›</button>
         </div>
       )}
-      <div ref={box} className={className} style={{ position: 'relative', overflow: 'auto', background: '#fff' }} onScroll={draw}>
+      <div ref={box} className={`${className} pannable`} style={{ position: 'relative', overflow: 'auto', background: '#fff', touchAction: 'pan-x pan-y' }}
+        onScroll={draw} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         {err ? <div className="sub" style={{ padding: 16, fontSize: 13 }}>{err}</div>
           : !page ? <div className="sub" style={{ padding: 16, fontSize: 13 }}>Opening…</div>
           : (

@@ -17,8 +17,15 @@ function Viewer({ name, src }) {
   const [nat, setNat] = useState(null);
   const wrap = useRef(null);
   const img = useRef(null);
+  const pan = useRef(null);
   const readSize = () => { const i = img.current; if (i && i.naturalWidth) setNat({ w: i.naturalWidth, h: i.naturalHeight }); };
   useEffect(() => { if (!nat) readSize(); });
+  useEffect(() => {
+    const w = wrap.current; if (!w) return undefined;
+    const wheel = (e) => { if (!e.ctrlKey) return; e.preventDefault(); setZ((cur) => Math.max(25, Math.min(1000, Math.round((cur || 100) * Math.exp(-e.deltaY / 200))))); };
+    w.addEventListener('wheel', wheel, { passive: false });
+    return () => w.removeEventListener('wheel', wheel);
+  });
   useEffect(() => { setZ(0); setNat(null); }, [name]);
   useEffect(() => {
     if (!full) return undefined;
@@ -49,13 +56,27 @@ function Viewer({ name, src }) {
   const body = pdf
     ? <PdfView key={name} src={src} zoom={z} setZoom={setZoom} className="pg-view" />
     : (
-      <div ref={wrap} className={`pg-imgwrap${z ? ' zoomed' : ''}`} onClick={(e) => {
-        if (z) return;
-        // Click a spot to zoom in on it.
-        const box = wrap.current.getBoundingClientRect(); const fx = (e.clientX - box.left) / box.width; const fy = (e.clientY - box.top) / box.height;
-        setZ(200);
-        requestAnimationFrame(() => { const w = wrap.current; if (w) { w.scrollLeft = fx * w.scrollWidth - box.width / 2; w.scrollTop = fy * w.scrollHeight - box.height / 2; } });
-      }}>
+      <div ref={wrap} className={`pg-imgwrap pannable${z ? ' zoomed' : ''}`}
+        onPointerDown={(e) => {
+          const w = wrap.current; if (!w || e.button !== 0) return;
+          pan.current = { x: e.clientX, y: e.clientY, l: w.scrollLeft, t: w.scrollTop, moved: false };
+          w.setPointerCapture?.(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const p = pan.current, w = wrap.current; if (!p || !w) return;
+          if (Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y) > 4) { p.moved = true; w.classList.add('panning'); }
+          w.scrollLeft = p.l - (e.clientX - p.x); w.scrollTop = p.t - (e.clientY - p.y);
+        }}
+        onPointerUp={(e) => {
+          const p = pan.current, w = wrap.current; pan.current = null; if (!w) return;
+          w.classList.remove('panning'); w.releasePointerCapture?.(e.pointerId);
+          if (!p || p.moved || z) return;
+          // A click (not a drag) on a fitted image zooms in on that spot.
+          const box = w.getBoundingClientRect(); const fx = (e.clientX - box.left) / box.width; const fy = (e.clientY - box.top) / box.height;
+          setZ(200);
+          requestAnimationFrame(() => { const ww = wrap.current; if (ww) { ww.scrollLeft = fx * ww.scrollWidth - box.width / 2; ww.scrollTop = fy * ww.scrollHeight - box.height / 2; } });
+        }}
+        onPointerCancel={() => { pan.current = null; wrap.current?.classList.remove('panning'); }}>
         <img ref={img} key={name} src={src} alt={name} style={imgStyle} onLoad={readSize} />
       </div>
     );

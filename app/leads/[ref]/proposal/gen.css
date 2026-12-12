@@ -158,3 +158,8 @@
 .pg-msleg span { display: inline-flex; align-items: center; gap: 5px; }
 .pg-msleg i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #5E6E87; display: inline-block; box-sizing: border-box; }
 .pg-msleg i.c { background: #5E6E87; }
+
+/* Drag to pan */
+.pannable { cursor: grab; user-select: none; -webkit-user-select: none; }
+.pannable.panning { cursor: grabbing; }
+.pannable img { -webkit-user-drag: none; pointer-events: none; }
