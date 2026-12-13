@@ -229,3 +229,5 @@
 .qg-sec { break-inside: auto; display: block; }
 .qg-sec > .qg-h { break-after: avoid; margin-bottom: 3px; }
 .qg-grp, .qg-follow { break-inside: avoid; margin-bottom: 3px; }
+.pg-item-head { grid-template-columns: 16px 56px minmax(0, 1fr) auto 96px; }
+.pg-item-head .q { white-space: nowrap; font-size: 12px; color: var(--mute); }

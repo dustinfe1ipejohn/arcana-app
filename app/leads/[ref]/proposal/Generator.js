@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { CHECKS, CUSTOM_FINISH, FINISHES, ITEM_CHECKS, SECTIONS, dimsLine, approvalKey, derive, money, normalizeChecks, titleCase, titleLines } from '../../../../lib/proposalModel.js';
+import { CHECKS, CUSTOM_FINISH, FINISHES, ITEM_CHECKS, SECTIONS, qtyN, dimsLine, approvalKey, derive, money, normalizeChecks, titleCase, titleLines } from '../../../../lib/proposalModel.js';
 import IntakePane from './IntakePane.js';
 
 // Timeline choices for Payments and terms (shown on the client's proposal as "Estimated … from signing").
@@ -109,7 +109,7 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
       <header className="pg-head pad">
         <div className="t">
           <div className="sub" style={{ fontSize: 12 }}><a href={`/leads?sel=${refId}`}>{refId}</a> · {lead.company || lead.name} · {lead.stage} · Proposal generator</div>
-          <h1 style={{ fontSize: 20 }}>What are we making?</h1>
+          <h1 style={{ fontSize: 20 }}>Proposal Builder</h1>
         </div>
       </header>
 
@@ -146,15 +146,15 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                     <span className="chev" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
                     <span className="n">Item {n + 1}</span>
                     <span className="t">{it.title ? titleCase(it.title) : <i>Untitled</i>}</span>
-                    <span className="q">{it.qty ? `× ${it.qty}` : ''}</span>
-                    <span className="p">{it.price ? money(Number(String(it.price).replace(/[^\d.]/g, '')) || 0) : '—'}</span>
+                    <span className="q">{(() => { const u = Number(String(it.price || '').replace(/[^\d.]/g, '')) || 0; return qtyN(it.qty) > 1 && u ? `${qtyN(it.qty)} × ${money(u)}` : it.qty && !/^\d/.test(String(it.qty).trim()) ? it.qty : ''; })()}</span>
+                    <span className="p">{it.price ? money((Number(String(it.price).replace(/[^\d.]/g, '')) || 0) * qtyN(it.qty)) : '—'}</span>
                   </button>
                   {isOpen && (
                     <div className="pg-item-body">
                       <div className="pg-fields" style={{ gridTemplateColumns: 'minmax(0,1fr) 90px 130px' }}>
                         <div><label htmlFor={`it-${it.id}`}>Item</label><input id={`it-${it.id}`} className="fi" placeholder="e.g. Floating shelves" value={it.title} onChange={(e) => setItem(it.id, (x) => ({ ...x, title: e.target.value }))} onBlur={() => setItem(it.id, (x) => ({ ...x, title: titleCase(x.title) }))} /></div>
-                        <div><label htmlFor={`q-${it.id}`}>Qty</label><input id={`q-${it.id}`} className="fi" placeholder="1 or lot" value={it.qty} onChange={(e) => setItem(it.id, (x) => ({ ...x, qty: e.target.value }))} /></div>
-                        <div><label htmlFor={`p-${it.id}`}>Price</label><input id={`p-${it.id}`} className="fi" inputMode="decimal" placeholder="$" value={it.price} onChange={(e) => setItem(it.id, (x) => ({ ...x, price: e.target.value }))} /></div>
+                        <div><label htmlFor={`q-${it.id}`}>Qty</label><input id={`q-${it.id}`} className="fi" placeholder="1" title="A number multiplies the unit price; words like lot or set count as one" value={it.qty} onChange={(e) => setItem(it.id, (x) => ({ ...x, qty: e.target.value }))} /></div>
+                        <div><label htmlFor={`p-${it.id}`}>Unit price</label><input id={`p-${it.id}`} className="fi" inputMode="decimal" placeholder="$" value={it.price} onChange={(e) => setItem(it.id, (x) => ({ ...x, price: e.target.value }))} /></div>
                       </div>
                       <div className="pg-dims">
                         <div className="pg-dims-ons">
