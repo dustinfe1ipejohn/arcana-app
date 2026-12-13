@@ -16,7 +16,7 @@ export default async function Closed() {
         {rows.map((r) => (
           <a key={r.ref} href={`/leads/${r.ref}`} className="card" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <span><span className="id">{r.ref}</span> · <b style={{ fontWeight: 500 }}>{r.company || r.name}</b> · {r.project_name}</span>
-            <span className={`badge ${r.stage === 'won' ? '' : 'flag'}`}>{stageName(r.stage)} · {new Date(r.stage_at).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' })}</span>
+            <span className={`badge ${r.stage === 'won' ? '' : 'flag'}`}>{stageName(r.stage)}{r.deposit_paid_at ? ' · Deposit paid' : ''} · {new Date(r.stage_at).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' })}</span>
           </a>
         ))}
         {!rows.length && <div className="sub" style={{ fontSize: 14 }}>Nothing closed yet.</div>}

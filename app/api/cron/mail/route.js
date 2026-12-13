@@ -1,5 +1,6 @@
 import { currentUser } from '../../../../lib/auth.js';
 import { checkMail } from '../../../../lib/mailin.js';
+import { checkDeposits } from '../../../../lib/deposits.js';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -8,7 +9,9 @@ export const maxDuration = 60;
 export async function GET(req) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) return new Response('Unauthorized', { status: 401 });
-  try { return Response.json(await checkMail()); } catch (e) { console.error(e); return Response.json({ error: e.message }, { status: 500 }); }
+  // Deposits are checked even if the mail check fails, and the other way round.
+  const deposits = await checkDeposits().catch((e) => { console.error('deposits', e); return { error: e.message }; });
+  try { return Response.json({ ...(await checkMail()), deposits }); } catch (e) { console.error(e); return Response.json({ error: e.message, deposits }, { status: 500 }); }
 }
 
 // POST: Settings → Check now.
