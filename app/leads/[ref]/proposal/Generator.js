@@ -325,8 +325,8 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
 
           <section className="pg-box">
             <div className="meta">Deposit payment (QuickBooks)</div>
-            <input className="fi" type="url" placeholder="Paste the QuickBooks invoice payment link" value={d.depositLink || ''} onChange={(e) => set({ depositLink: e.target.value })} />
-            <span className="sub" style={{ fontSize: 13 }}>{d.depositLink && !/^https:\/\//.test(d.depositLink.trim()) ? 'The link should start with https://' : `In QuickBooks, make invoice ${refId.replace(/^INQ-/, '')}-A for the deposit (${money(v.payments[0].amount)}), attach the proposal PDF, and paste its payment link here. The balance invoice is ${refId.replace(/^INQ-/, '')}-B. The client gets a Pay deposit button after signing.`}</span>
+            <input className="fi" type="url" placeholder="Optional: your own QuickBooks payment link" value={d.depositLink || ''} onChange={(e) => set({ depositLink: e.target.value })} />
+            <span className="sub" style={{ fontSize: 13 }}>{d.depositLink && !/^https:\/\//.test(d.depositLink.trim()) ? 'The link should start with https://' : `Leave this empty and the ${money(v.payments[0].amount)} deposit invoice is created in QuickBooks when the client signs (once QuickBooks is connected in Settings), with the signed PDF attached and its pay link emailed to them. Paste a link only to use an invoice you made yourself.`}</span>
           </section>
 
           <section className="pg-box">

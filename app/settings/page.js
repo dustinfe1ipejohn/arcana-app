@@ -6,6 +6,7 @@ import { mondayConfigured, lastST120Report } from '../../lib/monday.js';
 import { st120Folder } from '../../lib/dropbox.js';
 import { gmailAccount, gmailConfigured, gmailCanRead } from '../../lib/gmail.js';
 import { mailAddress, lastMailRun } from '../../lib/mailin.js';
+import { qboCompany, qboConfigured } from '../../lib/qbo.js';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Settings · ARCANA' };
@@ -18,6 +19,7 @@ export default async function Settings({ searchParams }) {
   const gmail = await gmailAccount().catch(() => null);
   const canRead = await gmailCanRead().catch(() => false);
   const mail = await lastMailRun().catch(() => null);
+  const qbo = await qboCompany().catch(() => null);
   const failed = (await (await import('../../lib/db.js')).query(`select msg_id, error, attempts, at from mail_in where status = 'failed' order by at desc limit 5`).catch(() => ({ rows: [] }))).rows;
   return (
     <>
@@ -52,6 +54,21 @@ export default async function Settings({ searchParams }) {
                   : <>Not connected yet. Until it is, web inquiries still land on the board, but nobody gets an email.</>}
               </div>
               <div><a className={`btn ${gmail ? '' : 'solid'}`} href="/api/gmail/connect">{gmail ? 'Reconnect Gmail' : 'Connect Gmail'}</a></div>
+            </>
+          )}
+        </section>
+        <section className="box">
+          <div className="meta">QuickBooks</div>
+          {!qboConfigured() ? (
+            <div className="sub" style={{ fontSize: 14 }}>Add <code>QBO_CLIENT_ID</code> and <code>QBO_CLIENT_SECRET</code> (from your app at developer.intuit.com) in Vercel, redeploy, then come back here.</div>
+          ) : (
+            <>
+              <div style={{ fontSize: 14 }}>
+                {qbo
+                  ? <>Connected to <b style={{ fontWeight: 500 }}>{qbo}</b>. When a client signs, the deposit invoice is created on [CUSTOM WORK] with the signed PDF attached, and the client is emailed its pay link.</>
+                  : <>Not connected yet. Until it is, paste the deposit payment link into each proposal by hand.</>}
+              </div>
+              <div><a className={`btn ${qbo ? '' : 'solid'}`} href="/api/qbo/connect">{qbo ? 'Reconnect QuickBooks' : 'Connect QuickBooks'}</a></div>
             </>
           )}
         </section>
