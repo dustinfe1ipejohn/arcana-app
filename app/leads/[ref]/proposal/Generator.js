@@ -150,10 +150,22 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                   <button type="button" className="pg-item-head" onClick={toggle} aria-expanded={isOpen}>
                     <span className="chev" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
                     <span className="n">Item {n + 1}</span>
-                    <span className="t">{it.title ? itemTitle(it) : <i>Untitled</i>}</span>
-                    <span className="q">{(() => { const u = Number(String(it.price || '').replace(/[^\d.]/g, '')) || 0; return qtyN(it.qty) > 1 && u ? `${qtyN(it.qty)} × ${money(u)}` : it.qty && !/^\d/.test(String(it.qty).trim()) ? it.qty : ''; })()}</span>
                     <span className="p">{it.price ? money((Number(String(it.price).replace(/[^\d.]/g, '')) || 0) * qtyN(it.qty)) : '—'}</span>
                   </button>
+                  {/* Exactly how this line reads under Scope of work on the client's proposal. */}
+                  {(() => {
+                    const ln = v.lines.find((x) => x.id === it.id);
+                    return (
+                      <div className="pg-line" onClick={toggle}>
+                        <span className="pq">{ln ? ln.qty : '1@'}</span>
+                        <div style={{ minWidth: 0 }}>
+                          <div className="pt">{it.title ? ln?.title : <i>Untitled item</i>}</div>
+                          {ln && ln.bullets.length > 0 && <ul className="pb">{ln.bullets.map((b, i) => <li key={i}>{b}</li>)}</ul>}
+                        </div>
+                        <span className="pu">{qtyN(it.qty) > 1 && ln?.unit ? `${qtyN(it.qty)} × ${money(ln.unit)}` : ''}</span>
+                      </div>
+                    );
+                  })()}
                   {isOpen && (
                     <div className="pg-item-body">
                       <div className="pg-fields" style={{ gridTemplateColumns: 'minmax(0,1fr) 90px 130px' }}>
@@ -166,7 +178,7 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                           <label className="pg-dims-on"><input type="checkbox" checked={!!(it.flags || {}).dims} onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), dims: e.target.checked } }))} /> Dimensions</label>
                           <label className="pg-dims-on"><input type="checkbox" checked={!!(it.flags || {}).finish} onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), finish: e.target.checked } }))} /> Finish</label>
                           {ITEM_CHECKS.map((c) => (
-                            <label key={c.key} className="pg-dims-on"><input type="checkbox" checked={!!(it.flags || {})[c.key]} onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), [c.key]: e.target.checked } }))} /> {c.label}</label>
+                            <label key={c.key} className="pg-dims-on"><input type="checkbox" checked={!!(it.flags || {})[c.key]} onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), [c.key]: e.target.checked, ...(c.not && e.target.checked ? { [c.not]: false } : {}) } }))} /> {c.label}</label>
                           ))}
                         </div>
                         {(it.flags || {}).dims && (

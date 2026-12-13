@@ -233,3 +233,13 @@
 .pg-item-head .q { white-space: nowrap; font-size: 12px; color: var(--mute); }
 .pg-addr-on { display: inline-flex !important; align-items: center; gap: 6px; cursor: pointer; }
 .pg-addr-on input { width: 14px; height: 14px; accent-color: #5B3A8C; margin: 0; }
+
+/* Item header + live line preview (as it reads on the proposal) */
+.pg-item-head { grid-template-columns: 16px minmax(0, 1fr) auto !important; min-height: 34px !important; }
+.pg-line { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 10px; padding: 2px 12px 12px; cursor: pointer; }
+.pg-line .pq { font: 300 20px/1 'Antonio', 'DM Sans', sans-serif; color: var(--ink); padding-top: 1px; }
+.pg-line .pt { font-size: 15px; font-weight: 500; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.pg-line .pt i { font-weight: 300; color: var(--mute); }
+.pg-line .pb { margin: 5px 0 0; padding-left: 16px; display: grid; gap: 2px; font-size: 13px; line-height: 1.4; color: var(--ink2); }
+.pg-line .pb li::marker { color: #CF7B4E; }
+.pg-line .pu { font-size: 12px; color: var(--mute); white-space: nowrap; padding-top: 3px; }
