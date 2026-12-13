@@ -289,7 +289,7 @@ div.tp-next .tp-note { max-width: 360px; height: 30px; font-size: 12.5px; }
 div.tp-next:empty { display: none; }
 /* Projects board: six stages, neutral → green like the leads board. */
 .pcols { grid-template-columns: repeat(6, minmax(180px, 1fr)); min-width: 1120px; gap: 10px; }
-.pb-pane { position: fixed; top: 72px; right: 16px; bottom: 16px; width: min(460px, calc(100vw - 32px)); overflow-y: auto; z-index: 60; background: #fff; padding: 20px;
+.pb-pane { position: fixed; top: 72px; right: 16px; bottom: 16px; width: max(460px, calc(50vw - 24px)); max-width: calc(100vw - 32px); overflow-y: auto; z-index: 60; background: #fff; padding: 20px;
   box-shadow: 0 18px 48px rgba(35, 31, 32, .22), 0 2px 6px rgba(35, 31, 32, .08); gap: 16px; }
 .pb-scrim { position: fixed; inset: 0; z-index: 59; background: rgba(35, 31, 32, .04); }
 .col.drop { outline: 2px dashed #7A9C74; outline-offset: -4px; }
