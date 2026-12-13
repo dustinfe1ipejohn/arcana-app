@@ -243,3 +243,9 @@
 .pg-line .pb { margin: 5px 0 0; padding-left: 16px; display: grid; gap: 2px; font-size: 13px; line-height: 1.4; color: var(--ink2); }
 .pg-line .pb li::marker { color: #CF7B4E; }
 .pg-line .pu { font-size: 12px; color: var(--mute); white-space: nowrap; padding-top: 3px; }
+
+/* Column titles: File gallery | Proposal builder | Internal notes */
+.pg-colh { font: 600 11px/1.2 'DM Sans', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--ink); padding: 0 2px 2px; border-bottom: 2px solid var(--ink); margin-bottom: 2px; }
+.pg-colh span { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--mute); }
+.pg-hrow { display: grid; grid-template-columns: minmax(0, 1fr) 70px 34px; gap: 6px; align-items: center; }
+.pg-hrow .fi { height: 32px; font-size: 13px; }

@@ -93,7 +93,8 @@ export default function IntakePane({ refId, lead, files, filesNote }) {
 
 
   return (
-    <aside className="pg-intake" aria-label="The inquiry">
+    <aside className="pg-intake" aria-label="File gallery">
+      <div className="pg-colh">File gallery</div>
       <section className="pg-box" style={{ gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
           <div className="meta">Files ({files.length})</div>

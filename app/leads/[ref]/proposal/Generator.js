@@ -22,6 +22,8 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
   const locked = status.status === 'signed';
 
   const v = useMemo(() => derive(d), [d]);
+  const totalHrs = Math.round((d.hours || []).reduce((t, h) => t + (Number(String(h.hrs || '').replace(/[^\d.]/g, '')) || 0), 0) * 10) / 10;
+  const setHours = (id, patch) => set({ hours: d.hours.map((h) => (h.id === id ? { ...h, ...patch } : h)) });
   // Items start folded (title, qty, price on one line) except ones with no title yet; click to open and edit.
   const [openItems, setOpenItems] = useState(() => new Set((initial.items || []).filter((it) => !it.title).map((it) => it.id)));
   const set = (patch) => setD((x) => ({ ...x, ...patch }));
@@ -119,6 +121,7 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
       <div className="pg-grid pad">
         <IntakePane refId={refId} lead={lead} files={files} filesNote={filesNote} />
         <main className="pg-main" style={locked ? { pointerEvents: 'none', opacity: 0.6 } : undefined}>
+          <div className="pg-colh">Proposal builder</div>
           <section className="pg-box" aria-label="Proposal heading">
             <div className="pg-fields" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(0,1.4fr) minmax(0,1.6fr)' }}>
               <div><label htmlFor="g-title">Proposal title</label><input id="g-title" className="fi" value={d.title} onChange={(e) => set({ title: e.target.value })} /></div>
@@ -136,6 +139,19 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
               {d.preparedBy && <span className="sub" style={{ fontSize: 12 }}>{other} approves before it can be sent</span>}
             </div>
           </section>
+
+          {k.drawings === 'By ARCANA' && (
+            <section className="pg-box" aria-label="Shop drawings">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+                <h2 style={{ fontSize: 16, whiteSpace: 'nowrap' }}>Shop Drawings</h2>
+                <span className="sub" style={{ fontSize: 12 }}>From Job questions: shop dwgs by ARCANA · first line of the scope</span>
+              </div>
+              <div className="pg-fields" style={{ gridTemplateColumns: '160px minmax(0,1fr)' }}>
+                <div><label htmlFor="g-dwgfee">Flat fee</label><input id="g-dwgfee" className="fi" inputMode="decimal" placeholder="$" value={d.drawingFee || ''} onChange={(e) => set({ drawingFee: e.target.value })} /></div>
+                <div><label htmlFor="g-dwgnote">Notes · one per line (optional)</label><textarea id="g-dwgnote" className="fi" rows={2} placeholder={'Full set for review\nOne round of revisions included'} value={d.drawingNote || ''} onChange={(e) => set({ drawingNote: e.target.value })} onBlur={() => set({ drawingNote: titleLines(d.drawingNote || '') })} /></div>
+              </div>
+            </section>
+          )}
 
           <section className="pg-box" aria-label="Scope of work">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
@@ -281,12 +297,30 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
         </main>
 
         <aside className="pg-side">
+          <div className="pg-colh">Internal notes <span>· never shown to the client</span></div>
 
           <section className="pg-box pg-qbox" aria-label="Job questions">
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
               <h2 style={{ fontSize: 15 }}>Job questions</h2>
             </div>
             <QuestionGrid k={k} onChange={(next) => set({ checks: next })} />
+          </section>
+
+          <section className="pg-box pg-hours" aria-label="Hours estimate">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+              <h2 style={{ fontSize: 15 }}>Hours estimate</h2>
+              <span className="sub" style={{ fontSize: 13 }}>{totalHrs ? `${totalHrs} hrs total` : 'Shop only'}</span>
+            </div>
+            {(d.hours || []).map((h) => (
+              <div key={h.id} className="pg-hrow">
+                <input className="fi tight" aria-label="Task" placeholder="Task" list="pg-tasks" value={h.label} onChange={(e) => setHours(h.id, { label: e.target.value })} />
+                <input className="fi tight" aria-label="Hours" inputMode="decimal" placeholder="hrs" value={h.hrs} onChange={(e) => setHours(h.id, { hrs: e.target.value })} />
+                <button type="button" className="gx" aria-label="Remove" onClick={() => set({ hours: d.hours.filter((x) => x.id !== h.id) })}>×</button>
+              </div>
+            ))}
+            <datalist id="pg-tasks">{['Design / drawings', 'Programming / CAM', 'Fabrication', 'Welding', 'Finishing', 'Assembly', 'Install', 'Site measure', 'Project management'].map((t) => <option key={t} value={t} />)}</datalist>
+            <div><button type="button" className="gadd" onClick={() => set({ hours: [...(d.hours || []), { id: d.hoursNext || 1, label: '', hrs: '' }], hoursNext: (d.hoursNext || 1) + 1 })}>+ Task</button></div>
+            <textarea className="fi" rows={3} aria-label="Internal notes" placeholder="Internal notes: materials to order, who's on it, risks…" value={d.internalNotes || ''} onChange={(e) => set({ internalNotes: e.target.value })} />
           </section>
 
           <section className="pg-box">
