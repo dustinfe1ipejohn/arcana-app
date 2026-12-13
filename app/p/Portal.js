@@ -60,7 +60,7 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 22, minWidth: 0 }}>
             <section className="pnl" aria-label="Scope of work">
               <div className="ph"><h2>Scope of work</h2></div>
-              <div className="si" style={{ borderTop: 0, padding: 0, font: "400 10px/1 'DM Sans', sans-serif", letterSpacing: '.16em', textTransform: 'uppercase', color: 'var(--faint)' }}><span>Qty</span><span>Description</span></div>
+              <div className="si" style={{ borderTop: 0, padding: 0, font: "400 10px/1 'DM Sans', sans-serif", letterSpacing: '.16em', textTransform: 'uppercase', color: 'var(--faint)' }}><span>Qty</span><span>Description</span><span style={{ textAlign: 'right' }}>Amount</span></div>
               {areas.map((g) => (
                 <Fragment key={g.area || '_'}>
                   {g.area && <div className="sg">{g.area}</div>}
@@ -72,10 +72,15 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
                         {l.size && <div className="sis">{l.size}</div>}
                         {l.bullets.length > 0 && <ul className="sib">{l.bullets.map((b, i) => <li key={i}>{b}</li>)}</ul>}
                       </div>
+                      <div className="sia">
+                        <span>{money(l.price)}</span>
+                        {l.price !== l.unit && l.unit > 0 && <span className="siu">{money(l.unit)} each</span>}
+                      </div>
                     </div>
                   ))}
                 </Fragment>
               ))}
+              <div className="sitot"><span>Subtotal</span><span>{money(v.subtotal)}</span></div>
               {v.included.length > 0 && (
                 <>
                   <div className="sg">Also included</div>
@@ -84,37 +89,39 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
               )}
             </section>
 
-            {v.reviews.length > 0 && (
-              <section className="pnl" aria-label="How we review together">
-                <div className="ph"><h2>How we review together</h2></div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 18, fontSize: 14, lineHeight: 1.6, color: 'var(--mute)' }}>
-                  {v.reviews.map(([t, body]) => <div key={t}><span className="lbl2">{t}</span>{body}</div>)}
-                </div>
-              </section>
-            )}
 
           </div>
 
-          <section className="pnl" aria-label="Payments">
-            <div className="ph"><h2>Payments</h2><span style={{ fontSize: 12, color: 'var(--mute2)' }}>{v.taxLine}</span></div>
-            {v.payments.map((p, i) => (
-              <div key={p.key} className="bill" style={i === 0 ? { borderTop: 0 } : undefined}>
-                <span style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <span className="lbl2" style={{ margin: 0, color: 'var(--mute)' }}>{p.label}</span>
-                  <span className={`tag${i === 0 && signed ? ' due' : ''}`}>{i === 0 ? (signed ? 'Due now' : 'Due on signing') : 'Not yet due'}</span>
-                </span>
-                <span className="amt">{money(p.amount)}</span>
-                <span className="sub2">Invoice {num}-{p.key} · {p.due}</span>
-                {i === 0 && signed && data.depositLink && <a className="pbtn solid noprint" href={data.depositLink} target="_blank" rel="noreferrer" style={{ gridColumn: '1 / -1', marginTop: 6 }}>Pay {money(p.amount)} · QuickBooks</a>}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 22, minWidth: 0 }}>
+              {v.reviews.length > 0 && (
+                <section className="pnl" aria-label="How we review together">
+                  <div className="ph"><h2>How we review together</h2></div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 14, fontSize: 14, lineHeight: 1.6, color: 'var(--mute)' }}>
+                    {v.reviews.map(([t, body]) => <div key={t}><span className="lbl2">{t}</span>{body}</div>)}
+                  </div>
+                </section>
+              )}
+            <section className="pnl" aria-label="Payments">
+              <div className="ph"><h2>Payments</h2><span style={{ fontSize: 12, color: 'var(--mute2)' }}>{v.taxLine}</span></div>
+              {v.payments.map((p, i) => (
+                <div key={p.key} className="bill" style={i === 0 ? { borderTop: 0 } : undefined}>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <span className="lbl2" style={{ margin: 0, color: 'var(--mute)' }}>{p.label}</span>
+                    <span className={`tag${i === 0 && signed ? ' due' : ''}`}>{i === 0 ? (signed ? 'Due now' : 'Due on signing') : 'Not yet due'}</span>
+                  </span>
+                  <span className="amt">{money(p.amount)}</span>
+                  <span className="sub2">{p.due}</span>
+                  {i === 0 && signed && data.depositLink && <a className="pbtn solid noprint" href={data.depositLink} target="_blank" rel="noreferrer" style={{ gridColumn: '1 / -1', marginTop: 6 }}>Pay {money(p.amount)} · QuickBooks</a>}
+                </div>
+              ))}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '8px 12px', borderTop: '1.5px solid var(--field)', paddingTop: 12, fontSize: 14 }}>
+                <span style={{ color: 'var(--mute)' }}>Subtotal</span><span style={{ textAlign: 'right' }}>{money(v.subtotal)}</span>
+                {v.tax > 0 && <><span style={{ color: 'var(--mute)' }}>NYC sales tax</span><span style={{ textAlign: 'right' }}>{money(v.tax)}</span></>}
+                <span style={{ fontWeight: 400 }}>Contract total</span><span style={{ textAlign: 'right', fontWeight: 400 }}>{money(v.total)}</span>
               </div>
-            ))}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '8px 12px', borderTop: '1.5px solid var(--field)', paddingTop: 12, fontSize: 14 }}>
-              <span style={{ color: 'var(--mute)' }}>Subtotal</span><span style={{ textAlign: 'right' }}>{money(v.subtotal)}</span>
-              {v.tax > 0 && <><span style={{ color: 'var(--mute)' }}>NYC sales tax</span><span style={{ textAlign: 'right' }}>{money(v.tax)}</span></>}
-              <span style={{ fontWeight: 400 }}>Contract total</span><span style={{ textAlign: 'right', fontWeight: 400 }}>{money(v.total)}</span>
-            </div>
-            <span style={{ fontSize: 12, color: 'var(--mute2)', lineHeight: 1.5 }}>Payments go through QuickBooks. Bank transfer (ACH) is the lowest-fee option for both of us.</span>
-          </section>
+              <span style={{ fontSize: 12, color: 'var(--mute2)', lineHeight: 1.5 }}>Payments go through QuickBooks. Bank transfer (ACH) is the lowest-fee option for both of us.</span>
+            </section>
+          </div>
         </div>
 
         <section className="tl" aria-label="Project milestones">
