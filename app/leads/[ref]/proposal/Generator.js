@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { CHECKS, CUSTOM_FINISH, FINISHES, ITEM_CHECKS, SECTIONS, qtyN, dimsLine, approvalKey, derive, money, normalizeChecks, titleCase, titleLines } from '../../../../lib/proposalModel.js';
+import { CHECKS, CUSTOM_FINISH, FINISHES, ITEM_CHECKS, SECTIONS, qtyN, dimsLine, dimsTag, itemTitle, approvalKey, derive, money, normalizeChecks, titleCase, titleLines } from '../../../../lib/proposalModel.js';
 import IntakePane from './IntakePane.js';
 
 // Timeline choices for Payments and terms (shown on the client's proposal as "Estimated … from signing").
@@ -150,7 +150,7 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                   <button type="button" className="pg-item-head" onClick={toggle} aria-expanded={isOpen}>
                     <span className="chev" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
                     <span className="n">Item {n + 1}</span>
-                    <span className="t">{it.title ? titleCase(it.title) : <i>Untitled</i>}</span>
+                    <span className="t">{it.title ? itemTitle(it) : <i>Untitled</i>}</span>
                     <span className="q">{(() => { const u = Number(String(it.price || '').replace(/[^\d.]/g, '')) || 0; return qtyN(it.qty) > 1 && u ? `${qtyN(it.qty)} × ${money(u)}` : it.qty && !/^\d/.test(String(it.qty).trim()) ? it.qty : ''; })()}</span>
                     <span className="p">{it.price ? money((Number(String(it.price).replace(/[^\d.]/g, '')) || 0) * qtyN(it.qty)) : '—'}</span>
                   </button>
@@ -176,7 +176,7 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                                 <input id={`${k2}-${it.id}`} className="fi" inputMode="decimal" placeholder='in.' value={(it.flags || {})[k2] || ''}
                                   onChange={(e) => setItem(it.id, (x) => ({ ...x, flags: { ...(x.flags || {}), [k2]: e.target.value } }))} /></div>
                             ))}
-                            <span className="sub pg-dims-prev">{dimsLine(it) || 'Numbers are read as inches'}</span>
+                            <span className="sub pg-dims-prev">{dimsTag(it) || 'Numbers are read as inches'}</span>
                           </div>
                         )}
                         {(it.flags || {}).finish && (
