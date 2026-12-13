@@ -11,7 +11,7 @@ export async function POST(req) {
   if (!mondayConfigured()) return back('err', 'Add MONDAY_API_TOKEN in Vercel first.');
   try {
     const r = await importMondayProjects(who);
-    return back('ok', `Monday: ${r.added} added, ${r.updated} updated, ${r.skipped} still waiting for a deposit (left out).`);
+    return back('ok', `Monday: ${r.added} added, ${r.updated} updated, ${r.skipped} not in the Active group (left in Monday).`);
   } catch (e) {
     console.error(e);
     return back('err', `Monday import failed: ${String(e.message).slice(0, 200)}`);

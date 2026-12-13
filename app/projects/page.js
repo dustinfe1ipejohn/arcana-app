@@ -5,6 +5,7 @@ import { folderUrl } from '../../lib/dropbox.js';
 import { money } from '../../lib/proposalModel.js';
 import Nav from '../Nav.js';
 import Msg from '../Msg.js';
+import Kanban from './Kanban.js';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Active projects · ARCANA' };
@@ -42,41 +43,24 @@ export default async function Projects({ searchParams }) {
           <span className="chip">{owed} awaiting final payment</span>
         </div>
         {mondayConfigured() && (
-          <form method="post" action="/api/projects/import"><button className="btn">Import from Monday</button></form>
+          <form method="post" action="/api/projects/import"><button className="btn">Import active jobs from Monday</button></form>
         )}
       </div>
       <div className="pad"><Msg sp={sp} /></div>
-      <div className={`layout pb pad ${sel ? "has-sel" : ""}`}>
-        <div className="main">
-          <div className="cols-wrap">
-            <div className="cols pcols">
-              {PSTAGES.map((s, si) => {
-                const list = rows.filter((p) => p.stage === s.key);
-                return (
-                  <section className={`col pcol-${si}`} key={s.key} aria-label={s.title}>
-                    <div className="col-h"><h2>{s.title}</h2><span>{list.length}</span></div>
-                    <div className="rule">{s.rule}</div>
-                    {list.map((p) => {
-                      const due = dueInfo(p, today);
-                      return (
-                        <a key={p.id} href={`/projects?sel=${p.id}`} className={`card ${due?.level === 'flag' ? 'flag' : ''} ${sel?.id === p.id ? 'sel' : ''}`}>
-                          <div className="top"><span className="id">{p.code || '—'}</span>{p.hold ? <span className="badge nudge">On hold</span> : due && <span className={`badge ${due.level}`}>{due.text}</span>}</div>
-                          <div className="nm">{p.name}</div>
-                          <div className="rq">{p.company || p.client_name || ''}</div>
-                          <div className="ft"><span>{p.total ? money(Number(p.total)) : ''}</span><span>{EXIT[p.exit] || ''}</span></div>
-                        </a>
-                      );
-                    })}
-                    {!list.length && <div className="empty">Nothing here.</div>}
-                  </section>
-                );
-              })}
-            </div>
-          </div>
-          <div className="sub" style={{ fontSize: 13 }}><a href="/projects/paid">{paid} paid in full</a></div>
-        </div>
-        {sel && <aside className="side pb-pane"><Pane p={sel} /></aside>}
+      <div className="pad" style={{ paddingTop: 20, paddingBottom: 32 }}>
+        <Kanban stages={PSTAGES} selId={sel?.id || null} cols={Object.fromEntries(PSTAGES.map((s) => [s.key, rows.filter((p) => p.stage === s.key).map((p) => {
+          const due = dueInfo(p, today);
+          return { id: p.id, code: p.code, name: p.name, who: p.company || p.client_name || '', hold: p.hold, dueLevel: due?.level || '', dueText: due?.text || '',
+            total: p.total ? money(Number(p.total)) : '', exit: EXIT[p.exit] || '' };
+        })]))} />
+        <div className="sub" style={{ fontSize: 13, marginTop: 12 }}><a href="/projects/paid">{paid} paid in full</a> · Drag a card to another column to move it.</div>
       </div>
+      {sel && (
+        <>
+          <a href="/projects" className="pb-scrim" aria-label="Close" />
+          <aside className="side pb-pane"><Pane p={sel} /></aside>
+        </>
+      )}
     </>
   );
 }
