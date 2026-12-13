@@ -224,3 +224,5 @@
 .qg .qc { height: 22px !important; min-height: 0 !important; padding: 0 7px !important; font: 400 11.5px/20px 'DM Sans', sans-serif !important; letter-spacing: 0 !important; text-transform: none !important; }
 .qg .qg-in { height: 26px !important; min-height: 0 !important; font-size: 12px !important; padding: 2px 6px !important; }
 .pg-qbox .qg { column-gap: 14px; }
+.qc.multi.on { background: #3E5C76; border-color: #3E5C76; }
+.qg-int { text-transform: none; letter-spacing: 0; font-style: normal; color: var(--mute2, #9a948c); }

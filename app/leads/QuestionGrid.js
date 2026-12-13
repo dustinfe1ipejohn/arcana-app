@@ -7,9 +7,12 @@ import { CHECKS, FINISHES, SECTIONS } from '../../lib/proposalModel.js';
 // Installation) open nested under the exit choice. Used on the inquiry ticket and in the proposal builder.
 export default function QuestionGrid({ k, onChange, disabled = false }) {
   const pick = (key, val) => onChange({ ...k, [key]: k[key] === val ? '' : val });
+  // Pick-several questions (processes, vendors) keep a list.
+  const toggle = (key, val) => { const cur = Array.isArray(k[key]) ? k[key] : []; onChange({ ...k, [key]: cur.includes(val) ? cur.filter((x) => x !== val) : [...cur, val] }); };
+  const isOn = (c, val) => (c.multi ? (Array.isArray(k[c.key]) && k[c.key].includes(val)) : k[c.key] === val);
   const shown = CHECKS.filter((c) => !c.show || c.show(k));
   const chips = (c) => c.opts.map((o) => (
-    <button key={o[0]} type="button" disabled={disabled} className={`qc${k[c.key] === o[0] ? ' on' : ''}`} onClick={() => pick(c.key, o[0])}>{o[0]}</button>
+    <button key={o[0]} type="button" disabled={disabled} className={`qc${isOn(c, o[0]) ? ' on' : ''}${c.multi ? ' multi' : ''}`} onClick={() => (c.multi ? toggle(c.key, o[0]) : pick(c.key, o[0]))}>{o[0]}</button>
   ));
   return (
     <div className="qg">
@@ -35,7 +38,7 @@ export default function QuestionGrid({ k, onChange, disabled = false }) {
                 ))
               ) : (
                 <div key={i} className="qg-grp">
-                  {g.sub && <div className="qg-sub">{g.sub}</div>}
+                  {g.sub && <div className="qg-sub">{g.sub}{g.items.some((c) => c.internal) && <span className="qg-int"> · shop only, pick any</span>}</div>}
                   <div className="qg-opts">
                     {g.items.map((c, j) => <Fragment key={c.key}>{j > 0 && <span className="qg-sep" aria-hidden="true" />}{chips(c)}</Fragment>)}
                   </div>
