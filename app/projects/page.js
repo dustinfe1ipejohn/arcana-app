@@ -6,6 +6,8 @@ import { money } from '../../lib/proposalModel.js';
 import Nav from '../Nav.js';
 import Msg from '../Msg.js';
 import Kanban from './Kanban.js';
+import QuestionsRO from './QuestionsRO.js';
+import '../leads/[ref]/proposal/gen.css';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Active projects · ARCANA' };
@@ -66,6 +68,7 @@ export default async function Projects({ searchParams }) {
 }
 
 function Pane({ p }) {
+  const pr = p.proposal;
   const i = PSTAGES.findIndex((s) => s.key === p.stage);
   const next = p.stage === 'done' ? { key: 'paid', title: 'Final payment received' } : PSTAGES[i + 1];
   const prev = PSTAGES[i - 1];
@@ -97,32 +100,76 @@ function Pane({ p }) {
         <button className="btn tight">{p.hold ? 'Take off hold' : 'Put on hold'}</button>
       </form>
 
-      <section className="box">
-        <h2 style={{ fontSize: 16 }}>Job</h2>
-        <div className="kv" style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: '6px 12px', fontSize: 14 }}>
-          <span className="sub">Contract</span><span>{p.total ? money(Number(p.total)) : '—'}</span>
-          <span className="sub">Deposit</span><span>{p.deposit_at ? day(p.deposit_at) : '—'}</span>
-          <span className="sub">Kickoff</span><span>{p.kickoff ? day(p.kickoff) : '—'}</span>
-          <span className="sub">Deadline</span>
-          <form method="post" action="/api/projects" style={{ display: 'flex', gap: 6 }}>{hidden('deadline')}<input type="date" name="deadline" defaultValue={iso(p.deadline)} className="fi" style={{ padding: '2px 6px' }} /><button className="btn tight">Set</button></form>
-          <span className="sub">Goes out by</span><span>{p.exit || '—'}</span>
-          <span className="sub">Address</span><span>{p.address || '—'}</span>
+      <div className="pb-grid">
+        <div className="stack" style={{ gap: 16, minWidth: 0 }}>
+          <section className="box">
+            <h2 style={{ fontSize: 16 }}>Shop log</h2>
+            <div className="sub" style={{ fontSize: 12 }}>Log each step as it happens: material ordered, sent to powdercoat, client approved, delivered.</div>
+            <form method="post" action="/api/projects" className="stack" style={{ gap: 6 }}>{hidden('note')}
+              <textarea name="note" className="fi" rows={3} placeholder="What happened?" required style={{ resize: 'vertical' }} />
+              <div><button className="btn tight solid">Log it</button></div>
+            </form>
+            <div className="log" style={{ fontSize: 13, display: 'grid', gap: 8 }}>
+              {p.events.map((e, k) => <div key={k} style={{ borderTop: '1px solid var(--line)', paddingTop: 6 }}><span className="sub" style={{ fontSize: 11.5 }}>{when(e.at)} · {e.who}</span><div style={{ whiteSpace: 'pre-wrap' }}>{e.body}</div></div>)}
+            </div>
+          </section>
         </div>
-        <div style={{ display: 'flex', gap: 14, fontSize: 14, marginTop: 10 }}>
-          {p.ref && <a href={`/leads/${p.ref}`}>Ticket {p.ref}</a>}
-          {p.ref && <a href={`/leads/${p.ref}/proposal`}>Proposal</a>}
-          {p.dropbox_folder && <a href={folderUrl(p.dropbox_folder)} target="_blank" rel="noreferrer">Dropbox ↗</a>}
-          {p.monday_id && <a href={`https://arcanametals.monday.com/boards/18416053672/pulses/${p.monday_id}`} target="_blank" rel="noreferrer">Monday ↗</a>}
-        </div>
-      </section>
 
-      <section className="box">
-        <h2 style={{ fontSize: 16 }}>Notes and history</h2>
-        <form method="post" action="/api/projects" style={{ display: 'flex', gap: 8 }}>{hidden('note')}<input name="note" className="fi" placeholder="Log a note" style={{ flex: 1 }} /><button className="btn tight">Add</button></form>
-        <div className="log" style={{ fontSize: 13, display: 'grid', gap: 6 }}>
-          {p.events.map((e, k) => <div key={k}><span className="sub">{when(e.at)} · {e.who}</span><div>{e.body}</div></div>)}
+        <div className="stack" style={{ gap: 16, minWidth: 0 }}>
+          <section className="box">
+            <h2 style={{ fontSize: 16 }}>Job</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '6px 12px', fontSize: 14 }}>
+              <span className="sub">Contract</span><span>{p.total ? money(Number(p.total)) : '—'}</span>
+              <span className="sub">Deposit</span><span>{p.deposit_at ? day(p.deposit_at) : '—'}</span>
+              <span className="sub">Kickoff</span><span>{p.kickoff ? day(p.kickoff) : '—'}</span>
+              <span className="sub">Timeline</span><span>{pr?.d.timeline || '—'}</span>
+              <span className="sub">Deadline</span>
+              <form method="post" action="/api/projects" style={{ display: 'flex', gap: 6 }}>{hidden('deadline')}<input type="date" name="deadline" defaultValue={iso(p.deadline)} className="fi" style={{ padding: '2px 6px' }} /><button className="btn tight">Set</button></form>
+              <span className="sub">Goes out by</span><span>{p.exit || '—'}</span>
+              <span className="sub">Address</span><span>{p.address || pr?.d.address || '—'}</span>
+              {pr && <><span className="sub">Signed</span><span>{pr.signedName} · {day(pr.signedAt)} · V{pr.version}</span></>}
+            </div>
+            <div style={{ display: 'flex', gap: 14, fontSize: 14, flexWrap: 'wrap' }}>
+              {p.ref && <a href={`/leads/${p.ref}`}>Ticket {p.ref}</a>}
+              {p.ref && <a href={`/leads/${p.ref}/proposal`}>Proposal</a>}
+              {p.dropbox_folder && <a href={folderUrl(p.dropbox_folder)} target="_blank" rel="noreferrer">Dropbox ↗</a>}
+              {p.monday_id && <a href={`https://arcanametals.monday.com/boards/18416053672/pulses/${p.monday_id}`} target="_blank" rel="noreferrer">Monday ↗</a>}
+            </div>
+          </section>
+
+          {pr ? (
+            <>
+              <section className="box">
+                <h2 style={{ fontSize: 16 }}>Scope of work</h2>
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {pr.v.lines.map((l) => (
+                    <div key={l.id} style={{ display: 'grid', gridTemplateColumns: '28px 1fr auto', gap: 8, fontSize: 13.5 }}>
+                      <span className="sub">{l.qty}</span>
+                      <div><div style={{ fontWeight: 500 }}>{l.title}</div>{l.bullets.length > 0 && <ul style={{ margin: '4px 0 0', paddingLeft: 16, color: 'var(--mute)' }}>{l.bullets.map((b, i) => <li key={i}>{b}</li>)}</ul>}</div>
+                      <span>{money(l.price)}</span>
+                    </div>
+                  ))}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--line)', paddingTop: 8, fontSize: 13.5 }}><span>Total{pr.v.tax ? ' incl. tax' : ''}</span><b style={{ fontWeight: 500 }}>{money(pr.v.total)}</b></div>
+                  <div className="sub" style={{ fontSize: 12.5 }}>{pr.v.payments.map((x) => `${x.label} ${money(x.amount)}`).join(' · ')}</div>
+                </div>
+              </section>
+              <section className="box">
+                <h2 style={{ fontSize: 16 }}>Job questions</h2>
+                <QuestionsRO k={pr.checks} />
+              </section>
+              {(pr.hours.length > 0 || pr.internalNotes) && (
+                <section className="box">
+                  <h2 style={{ fontSize: 16 }}>Hours estimate and internal notes</h2>
+                  {pr.hours.filter((h) => h.label || h.hrs).map((h) => <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5 }}><span>{h.label}</span><span>{h.hrs} h</span></div>)}
+                  {pr.internalNotes && <div style={{ whiteSpace: 'pre-wrap', fontSize: 13.5 }}>{pr.internalNotes}</div>}
+                </section>
+              )}
+            </>
+          ) : (
+            <div className="sub" style={{ fontSize: 13 }}>No proposal in the app for this job{p.monday_id ? ' (imported from Monday). Its details are on the Monday link above.' : '.'}</div>
+          )}
         </div>
-      </section>
+      </div>
     </div>
   );
 }

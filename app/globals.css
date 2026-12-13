@@ -288,7 +288,7 @@ div.tp-next .tp-note { max-width: 360px; height: 30px; font-size: 12.5px; }
 .rej-go { background: var(--flag); border-color: var(--flag); color: #fff; }
 div.tp-next:empty { display: none; }
 /* Projects board: six stages, neutral → green like the leads board. */
-.pcols { grid-template-columns: repeat(6, minmax(180px, 1fr)); min-width: 1120px; gap: 10px; }
+.pcols { grid-template-columns: repeat(5, minmax(190px, 1fr)); min-width: 980px; gap: 10px; }
 .pb-pane { position: fixed; top: 72px; right: 16px; bottom: 16px; width: max(460px, calc(50vw - 24px)); max-width: calc(100vw - 32px); overflow-y: auto; z-index: 60; background: #fff; padding: 20px;
   box-shadow: 0 18px 48px rgba(35, 31, 32, .22), 0 2px 6px rgba(35, 31, 32, .08); gap: 16px; }
 .pb-scrim { position: fixed; inset: 0; z-index: 59; background: rgba(35, 31, 32, .04); }
@@ -301,3 +301,10 @@ div.tp-next:empty { display: none; }
 .pcol-3 { background: #EAEFE7; border-top: 3px solid #A1B49A; }
 .pcol-4 { background: #E7EEE4; border-top: 3px solid #8EAA88; }
 .pcol-5 { background: #E3EBE0; border-top: 3px solid #7A9C74; }
+
+.pb-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .pb-grid { grid-template-columns: 1fr; } }
+.qg-ro .qc:disabled { opacity: 1; cursor: default; }
+.qg-ro .qc:not(.on) { opacity: .4; }
+.qg-ro .qc:hover { border-color: #D3CEC6; }
+.qg-ro .qc.on:hover { border-color: #5B3A8C; }
