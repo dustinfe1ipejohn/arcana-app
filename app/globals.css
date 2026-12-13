@@ -308,3 +308,20 @@ div.tp-next:empty { display: none; }
 .qg-ro .qc:not(.on) { opacity: .4; }
 .qg-ro .qc:hover { border-color: #D3CEC6; }
 .qg-ro .qc.on:hover { border-color: #5B3A8C; }
+
+/* Projects list: one row per job — who, next step, badges. */
+.plist { display: flex; flex-direction: column; gap: 8px; padding-top: 16px; padding-bottom: 40px; }
+.prow { display: grid; grid-template-columns: minmax(220px, 1.1fr) minmax(260px, 1.6fr) minmax(220px, 1.2fr); gap: 20px; align-items: center;
+  padding: 14px 18px; border: 1px solid var(--line); border-left: 4px solid #B3BFA9; border-radius: 4px; background: #fff; color: var(--ink); text-decoration: none; }
+.prow:hover { border-color: var(--ink); border-left-color: var(--ink); }
+.prow.sel { outline: 2px solid var(--ink); }
+.prow.flag { border-left-color: #C8423B; }
+.prow.done { border-left-color: #CFCAC3; background: var(--wash); }
+.prow-id, .prow-next { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.prow-nm { font-size: 17px; font-weight: 500; line-height: 1.25; }
+.prow-next > span:last-child { font-size: 15px; line-height: 1.35; }
+.prow-b { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; align-items: center; }
+.prow-meta { width: 100%; text-align: right; font-size: 12.5px; color: var(--mute); }
+.badge.info { background: #EAE6F1; color: #4A3470; }
+.nextbox { gap: 10px; border-color: var(--ink); }
+@media (max-width: 900px) { .prow { grid-template-columns: 1fr; gap: 8px; } .prow-b { justify-content: flex-start; } .prow-meta { text-align: left; } }

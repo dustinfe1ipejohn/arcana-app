@@ -1,11 +1,10 @@
 import { requireUser } from '../../lib/auth.js';
-import { projectBoard, getProject, PSTAGES, pstageName } from '../../lib/projects.js';
+import { projectBoard, getProject } from '../../lib/projects.js';
 import { mondayConfigured } from '../../lib/monday.js';
 import { folderUrl } from '../../lib/dropbox.js';
 import { money } from '../../lib/proposalModel.js';
 import Nav from '../Nav.js';
 import Msg from '../Msg.js';
-import Kanban from './Kanban.js';
 import QuestionsRO from './QuestionsRO.js';
 import '../leads/[ref]/proposal/gen.css';
 
@@ -14,48 +13,81 @@ export const metadata = { title: 'Active projects · ARCANA' };
 
 const day = (d) => (d ? new Date(typeof d === 'string' && d.length === 10 ? `${d}T12:00:00` : d).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' }) : '');
 const when = (d) => new Date(d).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const EXIT = { 'Client Pickup': 'Pickup', Delivery: 'Delivery', Installation: 'Install', 'Crated Shipment': 'Ship' };
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
+// Date-only columns (deadline, kickoff, next step) come back as midnight UTC: read them as that calendar day.
+const dday = (d) => (d ? new Date(`${iso(d)}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }) : '');
+const EXIT = { 'Client Pickup': 'Pickup', Delivery: 'Delivery', Installation: 'Install', 'Crated Shipment': 'Ship' };
+const WAITING = { us: 'Waiting on us', client: 'Waiting on client', vendor: 'Waiting on vendor' };
+const daysTo = (d, today) => (d ? Math.round((new Date(`${iso(d)}T12:00:00`) - today) / 86400000) : null);
 
-function dueInfo(p, today) {
-  if (!p.deadline || ['done'].includes(p.stage)) return null;
-  const days = Math.round((new Date(`${iso(p.deadline)}T12:00:00`) - today) / 86400000);
-  if (days < 0) return { level: 'flag', text: `${-days}d late` };
-  if (days <= 7) return { level: 'nudge', text: days === 0 ? 'Due today' : `Due in ${days}d` };
-  return { level: 'ok', text: `Due ${day(p.deadline)}` };
+// The badges on a row, most urgent first. Each is { level: flag | nudge | ok | info, text }.
+function badges(p, today) {
+  const out = [];
+  if (p.hold) out.push({ level: 'flag', text: 'On hold' });
+  if (p.stage === 'done') out.push({ level: 'nudge', text: 'Delivered · balance owed' });
+  const nd = daysTo(p.next_due, today);
+  if (p.stage !== 'done') {
+    if (!p.next_step) out.push({ level: 'nudge', text: 'No next step' });
+    else if (nd != null && nd < 0) out.push({ level: 'flag', text: `Next step ${-nd}d late` });
+    else if (nd != null && nd <= 2) out.push({ level: 'nudge', text: nd === 0 ? 'Next step due today' : `Next step in ${nd}d` });
+    if (p.waiting_on) out.push({ level: 'info', text: WAITING[p.waiting_on] });
+    const dd = daysTo(p.deadline, today);
+    if (dd != null && dd < 0) out.push({ level: 'flag', text: `${-dd}d past deadline` });
+    else if (dd != null && dd <= 7) out.push({ level: 'nudge', text: `Deadline in ${dd}d` });
+    else if (dd != null) out.push({ level: 'ok', text: `Deadline ${dday(p.deadline)}` });
+  }
+  const quiet = p.last_at ? Math.floor((today - new Date(p.last_at)) / 86400000) : null;
+  if (quiet != null && quiet >= 14) out.push({ level: 'nudge', text: `Quiet ${quiet}d` });
+  return out;
 }
+const RANK = { flag: 0, nudge: 1, info: 2, ok: 3 };
 
+// One list of active jobs. Each row says what happens next, who it's waiting on, and flags what needs attention.
 export default async function Projects({ searchParams }) {
   const sp = await searchParams;
   const who = await requireUser('/projects');
   const { rows, paid } = await projectBoard();
   const today = new Date();
   const sel = /^\d+$/.test(sp.sel || '') ? await getProject(Number(sp.sel)) : null;
-  const late = rows.filter((p) => dueInfo(p, today)?.level === 'flag').length;
-  const held = rows.filter((p) => p.hold).length;
-  const owed = rows.filter((p) => p.stage === 'done').length;
+  const list = rows.map((p) => ({ ...p, b: badges(p, today) }))
+    .sort((x, y) => Number(x.stage === 'done') - Number(y.stage === 'done') || Number(x.hold) - Number(y.hold)
+      || (RANK[x.b[0]?.level] ?? 9) - (RANK[y.b[0]?.level] ?? 9) || String(x.deadline || '9').localeCompare(String(y.deadline || '9')));
+  const n = (lvl) => list.filter((p) => p.b.some((b) => b.level === lvl)).length;
   return (
     <>
       <Nav who={who} active="projects" />
       <div className="bar pad">
-        <div className="title"><h1>Active projects</h1><div className="sub">Click a card to open it on the right</div></div>
+        <div className="title"><h1>Active projects</h1><div className="sub">{list.length} jobs · click one to open it</div></div>
         <div className="chips">
-          <span className="chip flag">{late} late</span>
-          <span className="chip nudge">{held} on hold</span>
-          <span className="chip">{owed} awaiting final payment</span>
+          <span className="chip flag">{n('flag')} need attention</span>
+          <span className="chip nudge">{list.filter((p) => !p.next_step && p.stage !== 'done').length} without a next step</span>
+          <span className="chip">{list.filter((p) => p.stage === 'done').length} awaiting final payment</span>
         </div>
         {mondayConfigured() && (
           <form method="post" action="/api/projects/import"><button className="btn">Import active jobs from Monday</button></form>
         )}
       </div>
       <div className="pad"><Msg sp={sp} /></div>
-      <div className="pad" style={{ paddingTop: 20, paddingBottom: 32 }}>
-        <Kanban stages={PSTAGES} selId={sel?.id || null} cols={Object.fromEntries(PSTAGES.map((s) => [s.key, rows.filter((p) => p.stage === s.key).map((p) => {
-          const due = dueInfo(p, today);
-          return { id: p.id, code: p.code, name: p.name, who: p.company || p.client_name || '', hold: p.hold, dueLevel: due?.level || '', dueText: due?.text || '',
-            total: p.total ? money(Number(p.total)) : '', exit: EXIT[p.exit] || '' };
-        })]))} />
-        <div className="sub" style={{ fontSize: 13, marginTop: 12 }}><a href="/projects/paid">{paid} paid in full</a> · Drag a card to another column to move it.</div>
+      <div className="pad plist">
+        {list.map((p) => (
+          <a key={p.id} href={`/projects?sel=${p.id}`} className={`prow ${p.b[0]?.level === 'flag' ? 'flag' : ''} ${sel?.id === p.id ? 'sel' : ''} ${p.stage === 'done' ? 'done' : ''}`}>
+            <div className="prow-id">
+              <span className="id">{p.code || '—'}</span>
+              <span className="prow-nm">{p.name}</span>
+              <span className="sub">{[p.company, p.client_name].filter(Boolean).join(' · ')}</span>
+            </div>
+            <div className="prow-next">
+              <span className="sub" style={{ fontSize: 11, letterSpacing: '.08em', textTransform: 'uppercase' }}>{p.hold ? 'On hold' : p.stage === 'done' ? 'Delivered' : 'Next step'}</span>
+              <span className={p.hold || p.next_step ? '' : 'sub'}>{p.hold ? p.hold_note : p.stage === 'done' ? 'Collect the balance.' : p.next_step || 'Not set yet'}{!p.hold && p.next_due && p.stage !== 'done' ? <span className="sub"> · by {dday(p.next_due)}</span> : null}</span>
+            </div>
+            <div className="prow-b">
+              {p.b.map((b, k) => <span key={k} className={`badge ${b.level}`}>{b.text}</span>)}
+              <span className="prow-meta">{[p.total ? money(Number(p.total)) : '', EXIT[p.exit] || ''].filter(Boolean).join(' · ')}</span>
+            </div>
+          </a>
+        ))}
+        {!list.length && <div className="sub" style={{ fontSize: 14 }}>No active projects yet.</div>}
+        <div className="sub" style={{ fontSize: 13 }}><a href="/projects/paid">{paid} paid in full</a></div>
       </div>
       {sel && (
         <>
@@ -69,28 +101,39 @@ export default async function Projects({ searchParams }) {
 
 function Pane({ p }) {
   const pr = p.proposal;
-  const i = PSTAGES.findIndex((s) => s.key === p.stage);
-  const next = p.stage === 'done' ? { key: 'paid', title: 'Final payment received' } : PSTAGES[i + 1];
-  const prev = PSTAGES[i - 1];
   const hidden = (op) => <><input type="hidden" name="id" value={p.id} /><input type="hidden" name="op" value={op} /></>;
   return (
     <div className="stack" style={{ gap: 18 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
         <div className="stack" style={{ gap: 4, minWidth: 0 }}>
-          <span className="sub">{p.code || 'No number'} · {pstageName(p.stage)}{p.hold ? ' · On hold' : ''}</span>
+          <span className="sub">{p.code || 'No number'}{p.stage === 'done' ? ' · Delivered, awaiting final payment' : ''}{p.hold ? ' · On hold' : ''}</span>
           <div style={{ fontSize: 22, fontWeight: 500, lineHeight: 1.2 }}>{p.name}</div>
           <div className="sub">{[p.company, p.client_name].filter(Boolean).join(' · ')}{p.email ? <> · <a href={`mailto:${p.email}`}>{p.email}</a></> : null}</div>
         </div>
         <a href="/projects" aria-label="Close" style={{ fontSize: 18, textDecoration: 'none', color: 'var(--ink)' }}>×</a>
       </div>
 
-      <form method="post" action="/api/projects" className="tp-row" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <form method="post" action="/api/projects" className="box nextbox">
+        {hidden('next')}
+        <h2 style={{ fontSize: 16 }}>Next step</h2>
+        <input name="next_step" className="fi" defaultValue={p.next_step || ''} placeholder="What has to happen next to keep this moving?" required />
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span className="sub" style={{ fontSize: 13 }}>Waiting on</span>
+          {[['us', 'Us'], ['client', 'Client'], ['vendor', 'Vendor']].map(([v, l]) => (
+            <label key={v} className="pill"><input type="radio" name="waiting_on" value={v} defaultChecked={p.waiting_on === v} /><span style={{ minHeight: 30 }}>{l}</span></label>
+          ))}
+          <span className="sub" style={{ fontSize: 13, marginLeft: 8 }}>By</span>
+          <input type="date" name="next_due" defaultValue={iso(p.next_due)} className="fi" style={{ padding: '2px 6px', width: 'auto' }} />
+          <button className="btn tight solid" style={{ marginLeft: 'auto' }}>Save next step</button>
+        </div>
+        {p.next_at && <span className="sub" style={{ fontSize: 12 }}>Set {when(p.next_at)}</span>}
+      </form>
+
+      <form method="post" action="/api/projects" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {hidden('stage')}
-        {next && <button name="to" value={next.key} className="btn tight solid">{next.key === 'paid' ? 'Final payment received' : `Move to ${next.title}`} →</button>}
-        {prev && <button name="to" value={prev.key} className="btn tight">← Back to {prev.title}</button>}
-        {i >= 0 && <details className="pick"><summary className="btn tight">Jump to…</summary>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>{PSTAGES.filter((s) => s.key !== p.stage).map((s) => <button key={s.key} name="to" value={s.key} className="btn tight">{s.title}</button>)}</div>
-        </details>}
+        {p.stage !== 'done' && <button name="to" value="done" className="btn tight">Delivered: balance owed</button>}
+        {p.stage === 'done' && <button name="to" value="paid" className="btn tight solid">Final payment received</button>}
+        {p.stage === 'done' && <button name="to" value="fab" className="btn tight">Not delivered yet</button>}
       </form>
 
       {p.hold && <div className="msg err" style={{ margin: 0 }}>On hold: {p.hold_note}</div>}
@@ -121,7 +164,7 @@ function Pane({ p }) {
             <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '6px 12px', fontSize: 14 }}>
               <span className="sub">Contract</span><span>{p.total ? money(Number(p.total)) : '—'}</span>
               <span className="sub">Deposit</span><span>{p.deposit_at ? day(p.deposit_at) : '—'}</span>
-              <span className="sub">Kickoff</span><span>{p.kickoff ? day(p.kickoff) : '—'}</span>
+              <span className="sub">Kickoff</span><span>{p.kickoff ? dday(p.kickoff) : '—'}</span>
               <span className="sub">Timeline</span><span>{pr?.d.timeline || '—'}</span>
               <span className="sub">Deadline</span>
               <form method="post" action="/api/projects" style={{ display: 'flex', gap: 6 }}>{hidden('deadline')}<input type="date" name="deadline" defaultValue={iso(p.deadline)} className="fi" style={{ padding: '2px 6px' }} /><button className="btn tight">Set</button></form>
