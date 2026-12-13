@@ -123,7 +123,12 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
             <div className="pg-fields" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(0,1.4fr) minmax(0,1.6fr)' }}>
               <div><label htmlFor="g-title">Proposal title</label><input id="g-title" className="fi" value={d.title} onChange={(e) => set({ title: e.target.value })} /></div>
               <div><label htmlFor="g-for">Prepared for</label><input id="g-for" className="fi" value={d.preparedFor} onChange={(e) => set({ preparedFor: e.target.value })} /></div>
-              <div><label htmlFor="g-addr">Site address</label><input id="g-addr" className="fi" value={d.address} onChange={(e) => set({ address: e.target.value })} /></div>
+              <div>
+                <label className="pg-addr-on"><input type="checkbox" checked={d.showAddress !== false} onChange={(e) => set({ showAddress: e.target.checked })} /> Site address</label>
+                {d.showAddress !== false
+                  ? <input id="g-addr" className="fi" aria-label="Site address" value={d.address} onChange={(e) => set({ address: e.target.value })} />
+                  : <div className="sub" style={{ fontSize: 12, paddingTop: 10 }}>Not shown on the proposal</div>}
+              </div>
             </div>
             <div className="pg-prep">
               <span className="pg-lbl" style={{ margin: 0 }}>Prepared by</span>

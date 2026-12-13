@@ -231,3 +231,5 @@
 .qg-grp, .qg-follow { break-inside: avoid; margin-bottom: 3px; }
 .pg-item-head { grid-template-columns: 16px 56px minmax(0, 1fr) auto 96px; }
 .pg-item-head .q { white-space: nowrap; font-size: 12px; color: var(--mute); }
+.pg-addr-on { display: inline-flex !important; align-items: center; gap: 6px; cursor: pointer; }
+.pg-addr-on input { width: 14px; height: 14px; accent-color: #5B3A8C; margin: 0; }
