@@ -287,3 +287,16 @@ div.tp-next .tp-note { max-width: 360px; height: 30px; font-size: 12.5px; }
 .rej-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; width: 300px; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #fff; border: 1px solid var(--line2); border-radius: 4px; box-shadow: 0 8px 24px rgba(35,31,32,.12); }
 .rej-go { background: var(--flag); border-color: var(--flag); color: #fff; }
 div.tp-next:empty { display: none; }
+/* Projects board: six stages, neutral → green like the leads board. */
+.pcols { grid-template-columns: repeat(6, minmax(180px, 1fr)); min-width: 1120px; gap: 10px; }
+.layout.pb { flex-wrap: nowrap; gap: 20px; }
+.layout.pb .main { flex: 1 1 auto; min-width: 0; }
+.layout.pb.has-sel .pcols { grid-template-columns: repeat(6, minmax(160px, 1fr)); min-width: 1000px; }
+.pb-pane { flex: 0 0 420px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; gap: 16px; }
+@media (max-width: 1000px) { .layout.pb { flex-wrap: wrap; } .pb-pane { flex: 1 1 100%; position: static; max-height: none; } }
+.pcol-0 { background: #F4F3F1; border-top: 3px solid #CFCAC3; }
+.pcol-1 { background: #F1F2EE; border-top: 3px solid #C2C9B9; }
+.pcol-2 { background: #EEF1EB; border-top: 3px solid #B3BFA9; }
+.pcol-3 { background: #EAEFE7; border-top: 3px solid #A1B49A; }
+.pcol-4 { background: #E7EEE4; border-top: 3px solid #8EAA88; }
+.pcol-5 { background: #E3EBE0; border-top: 3px solid #7A9C74; }
