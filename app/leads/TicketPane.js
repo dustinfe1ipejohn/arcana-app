@@ -1,15 +1,15 @@
 import { Fragment } from 'react';
-import { people } from '../../lib/auth.js';
 import { clock, stageName } from '../../lib/leads.js';
 import Actions from './Actions.js';
 import AddFiles from './AddFiles.js';
 import { DeleteLead } from './Trash.js';
 import JobQuestions from './JobQuestions.js';
 import { checksFor } from '../../lib/proposals.js';
+import { fmtPhone } from '../../lib/inquiry.js';
 import './[ref]/proposal/gen.css';
 import { dropboxReady, thumbnails } from '../../lib/dropbox.js';
 
-// The whole ticket, shown in the board's right-hand pane: client, project, files, next step, owner, notes and history.
+// The whole ticket, shown in the board's right-hand pane: title and contact, next step, job questions, project details, files, notes and history.
 const when = (d) => new Date(d).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const day = (d) => (d ? new Date(d).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }) : '');
 const Kv = ({ rows }) => <dl className="kv">{rows.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v || '—'}</dd></Fragment>)}</dl>;
@@ -29,30 +29,30 @@ export default async function TicketPane({ r }) {
         <div className="stack" style={{ gap: 4, minWidth: 0 }}>
           <span className="sub" style={{ fontVariantNumeric: 'tabular-nums' }}>{r.ref} · {stageName(r.stage)}{r.substatus ? ` · ${r.substatus}` : ''}</span>
           <div style={{ fontSize: 22, fontWeight: 500, lineHeight: 1.2 }}>{r.project_name}</div>
-          <div className="sub" style={{ fontSize: 14 }}>{r.company || r.name}{r.company ? ` · ${r.name}` : ''} · Callback: {r.owner || '—'}</div>
+          <div className="sub tp-who">
+            <span>{r.company || r.name}{r.company ? ` · ${r.name}` : ''}{r.client_type ? ` · ${r.client_type}` : ''}{r.tax_exempt ? ' · tax exempt' : ''}</span>
+            {r.phone && <a href={`tel:${r.phone.replace(/[^\d+]/g, '')}`}>{fmtPhone(r.phone)}</a>}
+            {r.email && <a href={`mailto:${r.email}?subject=${encodeURIComponent(`${r.project_name} (${r.ref})`)}`}>{r.email}</a>}
+          </div>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flex: 'none' }}>
           {open && <span className={`badge ${c.level}`}>{c.text}</span>}
           <a href="/leads" aria-label="Close" style={{ fontSize: 18, textDecoration: 'none', color: 'var(--ink)', lineHeight: 1 }}>×</a>
         </div>
       </div>
+      <div className="tp-next">
+        <Actions r={r} back="board" lead={r.stage !== 'lost' ? (
+          // The proposal button: the main step from Ready to quote on, a secondary one before that.
+          <a className={`btn tight ${['quote', 'sent', 'won'].includes(r.stage) ? 'solid' : ''}`} href={`/leads/${r.ref}/proposal`}>
+            {['sent', 'won'].includes(r.stage) ? 'Open the proposal' : r.stage === 'quote' ? 'Build the proposal' : 'Start the proposal'}
+          </a>
+        ) : null} />
+      </div>
       <div className="tpane">
         <div className="stack" style={{ gap: 20 }}>
           <section className="box">
-            <h2 style={{ fontSize: 16 }}>Client</h2>
-            <div className="kv2">
-              <Kv rows={[['Name', r.name], ['Company', r.company], ['Phone', r.phone]]} />
-              <Kv rows={[['Email', r.email], ['Client type', (r.client_type || '') + (r.tax_exempt ? ' · tax exempt' : '')], ['Came in by', `${r.source} · ${when(r.created_at)}${r.created_by && r.created_by !== r.source ? ` · ${r.created_by}` : ''}`]]} />
-            </div>
-            <div className="sub" style={{ fontSize: 14 }}>
-              {r.phone && <a href={`tel:${r.phone.replace(/[^\d+]/g, '')}`}>Call</a>}
-              {r.phone && r.email && ' · '}
-              {r.email && <a href={`mailto:${r.email}?subject=${encodeURIComponent(`${r.project_name} (${r.ref})`)}`}>Email</a>}
-            </div>
-          </section>
-          <section className="box">
-            <h2 style={{ fontSize: 16 }}>The project, in their words</h2>
-            <Kv rows={[['Project', r.project_name], ['Address', r.address], ['Needed by', day(r.needed_by)], ['What they need', r.scope]]} />
+            <h2 style={{ fontSize: 16 }}>Project Details</h2>
+            <Kv rows={[['Project', r.project_name], ['Address', r.address], ['Needed by', day(r.needed_by)], ['What they need', r.scope], ['Came in by', `${r.source} · ${when(r.created_at)}`]]} />
           </section>
           <section className="box">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
@@ -76,25 +76,7 @@ export default async function TicketPane({ r }) {
         </div>
 
         <div className="stack" style={{ gap: 20 }}>
-          <section className="box tp-next">
-            <div className="meta">Next step</div>
-            <Actions r={r} back="board" lead={r.stage !== 'lost' ? (
-              // The proposal button: the main step from Ready to quote on, a secondary one before that.
-              <a className={`btn tight ${['quote', 'sent', 'won'].includes(r.stage) ? 'solid' : ''}`} href={`/leads/${r.ref}/proposal`}>
-                {['sent', 'won'].includes(r.stage) ? 'Open the proposal' : r.stage === 'quote' ? 'Build the proposal' : 'Start the proposal'}
-              </a>
-            ) : null} />
-          </section>
           {jq && <JobQuestions key={r.ref} refId={r.ref} initial={jq.checks} locked={jq.locked} />}
-          <section className="box tp-owner">
-            <div className="meta">Callback owner</div>
-            <form method="post" action="/api/leads" className="pills">
-              <input type="hidden" name="ref" value={r.ref} /><input type="hidden" name="back" value="board" /><input type="hidden" name="op" value="owner" />
-              {people().map((p) => (
-                <button key={p} name="owner" value={p} className={`btn ${p === r.owner ? 'solid' : ''}`} style={{ minHeight: 40 }}>{p}</button>
-              ))}
-            </form>
-          </section>
           <section className="box tp-notes">
             <div className="meta">Notes and history</div>
             <form method="post" action="/api/leads" className="stack">

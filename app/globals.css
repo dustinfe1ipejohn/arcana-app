@@ -270,3 +270,9 @@ label.meta { display: block; margin-bottom: 6px; }
 .tp-pick > summary::-webkit-details-marker { display: none; }
 .tp-pick[open] > .tp-row { flex-basis: 100%; }
 .tp-note { max-width: 420px; font-size: 13px; }
+
+/* Ticket: contact under the title; next step as a slim row right below */
+.tp-who { font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.tp-who a { color: var(--ink); }
+div.tp-next { padding: 2px 0 6px; border-bottom: 1px solid var(--line); }
+div.tp-next .tp-note { max-width: 360px; height: 30px; font-size: 12.5px; }
