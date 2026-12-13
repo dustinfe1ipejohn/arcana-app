@@ -41,7 +41,7 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
             </div>
           </div>
           <div className="pp-act noprint">
-            <PrintButton />
+            {mode === 'client' ? <a className="pbtn" href={`/p/${meta.token}/pdf`} target="_blank" rel="noreferrer">Download PDF</a> : <PrintButton />}
             <a className="pbtn" href="#terms">Terms</a>
             {!signed && <a className="pbtn solid" href="#sign">Sign</a>}
           </div>
@@ -157,7 +157,7 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
               </div>
               <div className="noprint" style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'stretch' }}>
                 {data.depositLink && <a className="pbtn solid" href={data.depositLink} target="_blank" rel="noreferrer" style={{ minHeight: 48, padding: '0 28px' }}>Pay deposit · {money(v.payments[0].amount)}</a>}
-                <PrintButton label="Download signed PDF" />
+                {mode === 'client' ? <a className="pbtn" href={`/p/${meta.token}/pdf`} target="_blank" rel="noreferrer" style={{ minHeight: 48 }}>Download signed PDF</a> : <PrintButton label="Download signed PDF" />}
               </div>
             </div>
           ) : (
