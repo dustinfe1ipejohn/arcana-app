@@ -3,6 +3,7 @@ import { clock, stageName } from '../../lib/leads.js';
 import Actions from './Actions.js';
 import AddFiles from './AddFiles.js';
 import { DeleteLead } from './Trash.js';
+import Reject from './Reject.js';
 import JobQuestions from './JobQuestions.js';
 import { checksFor } from '../../lib/proposals.js';
 import { fmtPhone } from '../../lib/inquiry.js';
@@ -35,19 +36,19 @@ export default async function TicketPane({ r }) {
             {r.email && <a href={`mailto:${r.email}?subject=${encodeURIComponent(`${r.project_name} (${r.ref})`)}`}>{r.email}</a>}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flex: 'none' }}>
+        <div className="tp-side">
+          {r.stage !== 'lost' && (
+            // One button for the proposal, showing where it stands.
+            <a className={`btn tight ${jq?.started ? 'prop-open' : 'prop-start'}`} href={`/leads/${r.ref}/proposal`}>
+              {jq?.started ? 'Open Saved Proposal' : 'Start Proposal'}
+            </a>
+          )}
+          {open && <Reject refId={r.ref} />}
           {open && <span className={`badge ${c.level}`}>{c.text}</span>}
           <a href="/leads" aria-label="Close" style={{ fontSize: 18, textDecoration: 'none', color: 'var(--ink)', lineHeight: 1 }}>×</a>
         </div>
       </div>
-      <div className="tp-next">
-        <Actions r={r} back="board" lead={r.stage !== 'lost' ? (
-          // The proposal button: the main step from Ready to quote on, a secondary one before that.
-          <a className={`btn tight ${['quote', 'sent', 'won'].includes(r.stage) ? 'solid' : ''}`} href={`/leads/${r.ref}/proposal`}>
-            {['sent', 'won'].includes(r.stage) ? 'Open the proposal' : r.stage === 'quote' ? 'Build the proposal' : 'Start the proposal'}
-          </a>
-        ) : null} />
-      </div>
+      <div className="tp-next"><Actions r={r} back="board" /></div>
       <div className="tpane">
         <div className="stack" style={{ gap: 20 }}>
           <section className="box">

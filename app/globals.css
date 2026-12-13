@@ -276,3 +276,14 @@ label.meta { display: block; margin-bottom: 6px; }
 .tp-who a { color: var(--ink); }
 div.tp-next { padding: 2px 0 6px; border-bottom: 1px solid var(--line); }
 div.tp-next .tp-note { max-width: 360px; height: 30px; font-size: 12.5px; }
+
+/* Proposal + Reject beside the ticket title */
+.tp-side { display: flex; gap: 6px; align-items: center; flex: none; flex-wrap: wrap; justify-content: flex-end; max-width: 60%; }
+.btn.prop-start { background: var(--ink); border-color: var(--ink); color: #fff; }
+.btn.prop-open { background: #2F6B4F; border-color: #2F6B4F; color: #fff; }
+.btn.prop-open:hover { filter: brightness(1.1); }
+.rej { position: relative; }
+.rej-btn:hover, .rej-btn.on { border-color: var(--flag); color: var(--flag); }
+.rej-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; width: 300px; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #fff; border: 1px solid var(--line2); border-radius: 4px; box-shadow: 0 8px 24px rgba(35,31,32,.12); }
+.rej-go { background: var(--flag); border-color: var(--flag); color: #fff; }
+div.tp-next:empty { display: none; }
