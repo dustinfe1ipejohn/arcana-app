@@ -9,6 +9,8 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-US', { timeZone: 'Americ
 
 // The Proposal Generator: items (a title, qty, price and bullet lines), the job questions and payment terms.
 // Left: the files. Middle: the proposal. Right: totals, job questions, deposit link and Send. Changes save on their own.
+import QuestionGrid from '../../QuestionGrid.js';
+
 export default function Generator({ refId, lead, files = [], filesNote = '', initial, status: initialStatus, preview, me, partners = ['Dustin', 'Jack'] }) {
   const [d, setD] = useState(() => ({ ...initial, checks: normalizeChecks(initial.checks || {}) }));
   const [status, setStatus] = useState(initialStatus);
@@ -77,7 +79,6 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
   // ---------- Job questions ----------
   const k = d.checks || {};
   const setCheck = (key, val) => set({ checks: { ...k, [key]: k[key] === val ? '' : val } });
-  const showHw = k.hardware === 'ARCANA supplies' || k.hardware === 'Client supplies';
   const setHw = (id, patch) => set({ hw: d.hw.map((h) => (h.id === id ? { ...h, ...patch } : h)) });
 
   const ready = v.missing.length === 0;
@@ -278,53 +279,9 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
 
           <section className="pg-box pg-qbox" aria-label="Job questions">
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-              <h2 style={{ fontSize: 16 }}>Job questions</h2>
-              <span className="sub" style={{ fontSize: 12 }}>Whole job · ones that don't apply stay hidden</span>
+              <h2 style={{ fontSize: 15 }}>Job questions</h2>
             </div>
-            <div className="pg-qcols">
-            {SECTIONS.map(([key, title, note]) => {
-              const rows = CHECKS.filter((c) => c.sec === key && (!c.show || c.show(k)));
-              if (!rows.length) return null;
-              return (
-                <div key={key} className="pg-qsec">
-                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, paddingBottom: 8 }}>
-                    <h3 className="sec-h">{title}</h3><span className="sub">{note}</span>
-                  </div>
-                  {rows.map((c) => (
-                    <div key={c.key} className={`qrow${c.parent ? ' qsub' : ''}`}>
-                      <span style={{ fontSize: 14, fontWeight: 400 }}>{c.parent && <span className="qfrom">{k[c.parent]} → </span>}{c.label}</span>
-                      <div className="pg-row" style={{ gap: 6 }}>
-                        {c.opts.map((o) => <button key={o[0]} type="button" className={`gopt${k[c.key] === o[0] ? ' on' : ''}`} onClick={() => setCheck(c.key, o[0])}>{o[0]}</button>)}
-                      </div>
-                      {c.key === 'samples' && k.samples === 'Standard finish' && (
-                        <select className="fi tight pg-stdfin" aria-label="ARCANA standard finish" value={k.stdFinish || ''} onChange={(e) => set({ checks: { ...k, stdFinish: e.target.value } })}>
-                          <option value="">Choose the standard finish…</option>
-                          {Object.entries(FINISHES).map(([group, list]) => <optgroup key={group} label={group}>{list.map((f) => <option key={f} value={f}>{f}</option>)}</optgroup>)}
-                        </select>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              );
-            })}
-            </div>
-            {showHw && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 0', borderTop: '1px solid var(--line)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 14, fontWeight: 400 }}>Hardware links</span>
-                  <span className="sub">{k.hardware === 'Client supplies' ? 'Client buys these · we build to them' : 'ARCANA orders these'}</span>
-                </div>
-                {d.hw.map((h) => (
-                  <div key={h.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1.4fr) 72px 44px', gap: 8, alignItems: 'center' }}>
-                    <input className="fi" aria-label="Hardware item" placeholder="e.g. drawer slides" value={h.label} onChange={(e) => setHw(h.id, { label: e.target.value })} />
-                    <input className="fi" type="url" aria-label="Link" placeholder="Paste link" value={h.url} onChange={(e) => setHw(h.id, { url: e.target.value })} />
-                    <input className="fi" type="number" min="1" aria-label="Quantity" value={h.qty} onChange={(e) => setHw(h.id, { qty: e.target.value })} />
-                    <button type="button" className="gx" aria-label="Remove line" onClick={() => set({ hw: d.hw.filter((x) => x.id !== h.id) })}>×</button>
-                  </div>
-                ))}
-                <div><button type="button" className="gadd" onClick={() => set({ hw: [...d.hw, { id: d.hwNext, label: '', url: '', qty: '1' }], hwNext: d.hwNext + 1 })}>+ Link</button></div>
-              </div>
-            )}
+            <QuestionGrid k={k} onChange={(next) => set({ checks: next })} />
           </section>
 
           <section className="pg-box">
