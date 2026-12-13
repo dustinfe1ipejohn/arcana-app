@@ -6,7 +6,7 @@ import './portal.css';
 
 const day = (d) => (d ? new Date(d).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: '2-digit', day: '2-digit', year: '2-digit' }) : '');
 
-// The client's proposal: scope of work, how we review together, exclusions, payments, milestones,
+// The client's proposal: scope of work, how we review together, payments, milestones,
 // terms and conditions, and the signature. Used for the real client link and for the team's preview.
 export default function Portal({ data, meta, mode = 'client', msg }) {
   const v = derive(data);
@@ -93,10 +93,6 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
               </section>
             )}
 
-            <section className="pnl" aria-label="Assumptions and exclusions">
-              <div className="ph"><h2>Assumptions and exclusions</h2></div>
-              <ul className="ex">{v.excluded.map((x, i) => <li key={i}>{x}</li>)}</ul>
-            </section>
           </div>
 
           <section className="pnl" aria-label="Payments">

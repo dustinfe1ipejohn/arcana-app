@@ -244,18 +244,6 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
               <div className="pg-msleg"><span><i className="c" />Client approval</span><span><i className="a" />ARCANA milestone</span></div>
             </div>
             <div>
-              <span className="pg-lbl">Exclusions and assumptions</span>
-              <div className="stack" style={{ gap: 6 }}>
-                {d.exclusions.map((x, i) => (
-                  <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 44px', gap: 8 }}>
-                    <input className="fi" value={x} onChange={(e) => set({ exclusions: d.exclusions.map((y, j) => (j === i ? e.target.value : y)) })} />
-                    <button type="button" className="gx" aria-label="Remove" onClick={() => set({ exclusions: d.exclusions.filter((_, j) => j !== i) })}>×</button>
-                  </div>
-                ))}
-                <div><button type="button" className="gadd" onClick={() => set({ exclusions: [...d.exclusions, ''] })}>+ Exclusion</button></div>
-              </div>
-            </div>
-            <div>
               <label className="pg-lbl" htmlFor="g-msg">Note in the email to the client (optional)</label>
               <textarea id="g-msg" className="fi" rows={3} placeholder="Thanks for the chance to quote… Your proposal is ready to review." value={d.message} onChange={(e) => set({ message: e.target.value })} />
             </div>
