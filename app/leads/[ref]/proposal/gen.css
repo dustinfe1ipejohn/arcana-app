@@ -226,3 +226,6 @@
 .pg-qbox .qg { column-gap: 14px; }
 .qc.multi.on { background: #3E5C76; border-color: #3E5C76; }
 .qg-int { text-transform: none; letter-spacing: 0; font-style: normal; color: var(--mute2, #9a948c); }
+.qg-sec { break-inside: auto; display: block; }
+.qg-sec > .qg-h { break-after: avoid; margin-bottom: 3px; }
+.qg-grp, .qg-follow { break-inside: avoid; margin-bottom: 3px; }
