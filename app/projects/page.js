@@ -58,6 +58,7 @@ export default async function Projects({ searchParams }) {
       <Nav who={who} active="projects" />
       <div className="bar pad">
         <div className="title"><h1>Active projects</h1><div className="sub">{list.length} jobs · click one to open it</div></div>
+        <a className="btn solid" href="/projects?new=1">+ New project</a>
         <div className="chips">
           <span className="chip flag">{n('flag')} need attention</span>
           <span className="chip nudge">{list.filter((p) => !p.next_step && p.stage !== 'done').length} without a next step</span>
@@ -86,10 +87,10 @@ export default async function Projects({ searchParams }) {
         {!list.length && <div className="sub" style={{ fontSize: 14 }}>No active projects yet.</div>}
         <div className="sub" style={{ fontSize: 13 }}><a href="/projects/paid">{paid} paid in full</a></div>
       </div>
-      {sel && (
+      {(sel || sp.new) && (
         <>
           <a href="/projects" className="pb-scrim" aria-label="Close" />
-          <aside className="side pb-pane"><Pane p={sel} /></aside>
+          <aside className="side pb-pane">{sel ? <Pane p={sel} /> : <NewProject />}</aside>
         </>
       )}
     </>
@@ -211,5 +212,58 @@ function Pane({ p }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function NewProject() {
+  const row = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 };
+  const f = (name, label, props = {}) => (
+    <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">{label}</span><input name={name} className="fi" {...props} /></label>
+  );
+  return (
+    <form method="post" action="/api/projects" className="stack" style={{ gap: 16 }}>
+      <input type="hidden" name="op" value="create" />
+      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+        <div className="stack" style={{ gap: 4 }}><span className="sub">Add a job by hand</span><div style={{ fontSize: 22, fontWeight: 500 }}>New project</div></div>
+        <a href="/projects" aria-label="Close" style={{ fontSize: 18, textDecoration: 'none', color: 'var(--ink)' }}>×</a>
+      </div>
+      <section className="box">
+        <h2 style={{ fontSize: 16 }}>Job</h2>
+        <div style={row}>
+          {f('code', 'Project number (leave empty for the next one)', { inputMode: 'numeric', placeholder: 'e.g. 26786', pattern: '\\d{5}' })}
+          {f('name', 'Job name', { required: true, placeholder: 'e.g. Power Station Rail Milling' })}
+          {f('total', 'Contract total', { inputMode: 'decimal', placeholder: '$' })}
+          <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Goes out by</span>
+            <select name="exit" className="fi" defaultValue=""><option value="">—</option><option>Client Pickup</option><option>Delivery</option><option>Installation</option><option>Crated Shipment</option></select>
+          </label>
+          {f('kickoff', 'Kickoff', { type: 'date' })}
+          {f('deadline', 'Deadline', { type: 'date' })}
+        </div>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}><input type="checkbox" name="deposit_paid" defaultChecked /> Deposit already paid</label>
+      </section>
+      <section className="box">
+        <h2 style={{ fontSize: 16 }}>Client</h2>
+        <div style={row}>
+          {f('company', 'Company')}
+          {f('client_name', 'Contact name')}
+          {f('email', 'Email', { type: 'email' })}
+          {f('phone', 'Phone', { type: 'tel' })}
+        </div>
+        {f('address', 'Project address')}
+      </section>
+      <section className="box">
+        <h2 style={{ fontSize: 16 }}>Next step</h2>
+        <input name="next_step" className="fi" placeholder="What has to happen next to keep this moving?" />
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span className="sub" style={{ fontSize: 13 }}>Waiting on</span>
+          {[['us', 'Us'], ['client', 'Client'], ['vendor', 'Vendor']].map(([v, l]) => (
+            <label key={v} className="pill"><input type="radio" name="waiting_on" value={v} /><span style={{ minHeight: 30 }}>{l}</span></label>
+          ))}
+          <span className="sub" style={{ fontSize: 13, marginLeft: 8 }}>By</span>
+          <input type="date" name="next_due" className="fi" style={{ padding: '2px 6px', width: 'auto' }} />
+        </div>
+      </section>
+      <div><button className="btn solid">Add project</button></div>
+    </form>
   );
 }
