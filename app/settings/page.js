@@ -6,7 +6,7 @@ import { mondayConfigured, lastST120Report } from '../../lib/monday.js';
 import { st120Folder } from '../../lib/dropbox.js';
 import { gmailAccount, gmailConfigured, gmailCanRead } from '../../lib/gmail.js';
 import { mailAddress, lastMailRun } from '../../lib/mailin.js';
-import { qboCompany, qboConfigured } from '../../lib/qbo.js';
+import { qboCompany, qboConfigured, qboReady } from '../../lib/qbo.js';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Settings · ARCANA' };
@@ -19,7 +19,8 @@ export default async function Settings({ searchParams }) {
   const gmail = await gmailAccount().catch(() => null);
   const canRead = await gmailCanRead().catch(() => false);
   const mail = await lastMailRun().catch(() => null);
-  const qbo = await qboCompany().catch(() => null);
+  // "Connected" only when an invoice can actually be made (keys here and a saved QuickBooks sign-in).
+  const qbo = (await qboReady().catch(() => false)) ? await qboCompany().catch(() => null) : null;
   const failed = (await (await import('../../lib/db.js')).query(`select msg_id, error, attempts, at from mail_in where status = 'failed' order by at desc limit 5`).catch(() => ({ rows: [] }))).rows;
   return (
     <>

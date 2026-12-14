@@ -25,6 +25,7 @@ function badges(p, today) {
   const out = [];
   if (p.hold) out.push({ level: 'flag', text: 'On hold' });
   if (p.stage === 'done') out.push({ level: 'nudge', text: 'Delivered · balance owed' });
+  if (!p.deposit_at && !p.monday_id) out.push({ level: 'nudge', text: 'Deposit due' });
   const nd = daysTo(p.next_due, today);
   if (p.stage !== 'done') {
     if (!p.next_step) out.push({ level: 'nudge', text: 'No next step' });
