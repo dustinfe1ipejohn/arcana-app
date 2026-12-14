@@ -2,6 +2,9 @@ import { ipHash } from '../../../../lib/auth.js';
 import { UserError } from '../../../../lib/leads.js';
 import { signProposal } from '../../../../lib/proposals.js';
 
+// Signing also makes the QuickBooks invoice, saves to Dropbox and sends two emails: give it time.
+export const maxDuration = 60;
+
 // The client signs their proposal on /p/<token>. No sign-in: the private link is the key.
 export async function POST(req) {
   const f = await req.formData();

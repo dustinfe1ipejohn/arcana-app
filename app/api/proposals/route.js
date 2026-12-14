@@ -1,6 +1,8 @@
 import { currentUser } from '../../../lib/auth.js';
 import { UserError } from '../../../lib/leads.js';
-import { approveProposal, saveChecks, saveDraft, sendProposal } from '../../../lib/proposals.js';
+import { approveProposal, retryDeposit, saveChecks, saveDraft, sendProposal } from '../../../lib/proposals.js';
+
+export const maxDuration = 60;
 
 // The Proposal Generator saves here (op=save) and sends from here (op=send). JSON in, JSON out.
 export async function POST(req) {
@@ -17,6 +19,7 @@ export async function POST(req) {
       const r = await sendProposal(ref, body.data, origin, who);
       return Response.json({ ok: true, ...r });
     }
+    if (body?.op === 'deposit') return Response.json({ ok: true, ...(await retryDeposit(ref, who)) });
     throw new UserError('Unknown request.');
   } catch (e) {
     if (e instanceof UserError) return Response.json({ ok: false, error: e.message }, { status: 400 });

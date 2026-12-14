@@ -360,6 +360,20 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
               </>
             )}
             <span className="saveflag">{locked ? `Signed · only the deposit link can change · ${saveText.toLowerCase()}` : saveText}</span>
+            {locked && !d.depositLink && (
+              <button type="button" className="btn solid full" style={{ justifyContent: 'center' }} disabled={busy}
+                onClick={async () => {
+                  setBusy(true); setMsg(null);
+                  const r = await fetch('/api/proposals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: refId, op: 'deposit' }) }).catch(() => null);
+                  const j = r ? await r.json().catch(() => ({})) : {};
+                  setBusy(false);
+                  if (!j.ok) { setMsg({ kind: 'err', text: j.error || 'It did not go through. Try again.' }); return; }
+                  setD((x) => ({ ...x, depositLink: j.link }));
+                  setMsg({ kind: j.warning ? 'err' : 'ok', text: j.warning || 'Deposit invoice created in QuickBooks and emailed to the client with the signed PDF.' });
+                }}>
+                {busy ? 'Creating…' : 'Create deposit invoice in QuickBooks'}
+              </button>
+            )}
             {msg && <div className={`msg ${msg.kind}`} style={{ marginTop: 0 }}>{msg.text}</div>}
             {status.version > 0 && (
               <div className="sub" style={{ fontSize: 13, lineHeight: 1.6 }}>
