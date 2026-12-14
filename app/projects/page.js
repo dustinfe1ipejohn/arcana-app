@@ -1,6 +1,5 @@
 import { requireUser } from '../../lib/auth.js';
 import { projectBoard, getProject } from '../../lib/projects.js';
-import { mondayConfigured } from '../../lib/monday.js';
 import { folderUrl } from '../../lib/dropbox.js';
 import { money } from '../../lib/proposalModel.js';
 import Nav from '../Nav.js';
@@ -64,9 +63,6 @@ export default async function Projects({ searchParams }) {
           <span className="chip nudge">{list.filter((p) => !p.next_step && p.stage !== 'done').length} without a next step</span>
           <span className="chip">{list.filter((p) => p.stage === 'done').length} awaiting final payment</span>
         </div>
-        {mondayConfigured() && (
-          <form method="post" action="/api/projects/import"><button className="btn">Import active jobs from Monday</button></form>
-        )}
       </div>
       <div className="pad"><Msg sp={sp} /></div>
       <div className="pad plist">
