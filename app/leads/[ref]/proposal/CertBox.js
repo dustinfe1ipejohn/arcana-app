@@ -58,7 +58,7 @@ export default function CertBox({ refId, cert, billTo, onFile, locked, dropbox, 
       )}
       {cert && (
         <div className="stack" style={{ gap: 6, border: `1px solid ${cert.acceptedAt ? '#7A9C74' : blocked ? '#C8423B' : '#D3CEC6'}`, padding: 10, borderRadius: 4 }}>
-          <div><b style={{ fontWeight: 500 }}>{cert.type || 'Unknown form'}</b>{CERT_TYPES[cert.type] ? ` · ${CERT_TYPES[cert.type]}` : ''} · <a href={cert.url} target="_blank" rel="noreferrer">open ↗</a></div>
+          <div>{cert.uploadedBy === 'client' && <span className="badge nudge" style={{ marginRight: 6 }}>Uploaded by client</span>}<b style={{ fontWeight: 500 }}>{cert.type || 'Unknown form'}</b>{CERT_TYPES[cert.type] ? ` · ${CERT_TYPES[cert.type]}` : ''} · <a href={cert.url} target="_blank" rel="noreferrer">open ↗</a></div>
           <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: '2px 10px' }}>
             <span className="sub">Purchaser</span><span>{cert.purchaser || '—'}</span>
             <span className="sub">Authority #</span><span>{cert.coa || '—'}</span>
@@ -72,7 +72,7 @@ export default function CertBox({ refId, cert, billTo, onFile, locked, dropbox, 
             : <div className="sub" style={{ fontSize: 12 }}>Claude read this; check it against the form before accepting. Accepting is logged with your name.</div>}
           <div className="pg-row" style={{ gap: 8 }}>
             {!cert.acceptedAt && <button type="button" className="btn tight solid" disabled={blocked || busy} onClick={accept} style={blocked ? { opacity: 0.35, cursor: 'not-allowed' } : undefined} title={blocked ? 'Fix the problems in red first' : ''}>{state || 'Accept certificate'}</button>}
-            <button type="button" className="btn tight" disabled={busy} onClick={() => onChange({ cert: null, taxExempt: false })}>Remove</button>
+            <button type="button" className="btn tight" disabled={busy} onClick={() => onChange({ cert: null, taxExempt: false, certRemovedAt: new Date().toISOString() })}>Remove</button>
           </div>
         </div>
       )}

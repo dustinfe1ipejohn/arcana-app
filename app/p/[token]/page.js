@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { proposalByToken } from '../../../lib/proposals.js';
 import Portal from '../Portal.js';
+import { billToOf, checkCert } from '../../../lib/proposalModel.js';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Your proposal · ARCANA', robots: { index: false, follow: false } };
@@ -11,7 +12,11 @@ export default async function ClientProposal({ params, searchParams }) {
   const sp = await searchParams;
   const p = await proposalByToken(token);
   if (!p) notFound();
-  const meta = { ref: p.ref, version: p.version, issued: p.sent_at, status: p.status, signedName: p.signed_name, signedAt: p.signed_at, token: p.token, email: p.sent_to };
+  // A certificate the client uploaded that isn't accepted yet (it lives in the draft until a partner accepts it).
+  let draft = null; try { draft = JSON.parse(p.draft || 'null'); } catch {}
+  const c = draft?.cert && !draft.cert.acceptedAt && draft.cert.uploadedBy === 'client' ? draft.cert : null;
+  const certPending = c ? { type: c.type, purchaser: c.purchaser, issues: checkCert(c, billToOf(p.data)).filter((x) => x.block).map((x) => x.text.split(' Bill the purchaser')[0]) } : null;
+  const meta = { certPending, billTo: billToOf(p.data), ref: p.ref, version: p.version, issued: p.sent_at, status: p.status, signedName: p.signed_name, signedAt: p.signed_at, token: p.token, email: p.sent_to };
   const msg = { ok: typeof sp.ok === 'string' ? sp.ok.slice(0, 200) : '', err: typeof sp.err === 'string' ? sp.err.slice(0, 200) : '' };
   return <Portal data={p.data} meta={meta} mode="client" msg={msg} />;
 }

@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { derive, money } from '../../lib/proposalModel.js';
 import { TERMS } from '../../lib/terms.js';
 import PrintButton from './PrintButton.js';
+import ClientCert from './ClientCert.js';
 import './portal.css';
 
 const day = (d) => (d ? new Date(d).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: '2-digit', day: '2-digit', year: '2-digit' }) : '');
@@ -151,6 +152,7 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
           <div className="tc">{TERMS.map((t) => <p key={t.h}><b>{t.h}</b> {t.t}</p>)}</div>
         </section>
 
+        {mode === 'client' && !signed && !data.taxExempt && <ClientCert token={meta.token} billTo={meta.billTo} pending={meta.certPending} />}
         <section className="pnl" id="sign" aria-label="Authorization">
           {signed ? (
             <div className="abrow">
@@ -177,7 +179,8 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
               <div style={{ flex: '0 1 240px' }}><label className="lbl2" htmlFor="pp-name" style={{ color: 'var(--mute)' }}>Your name</label><input id="pp-name" name="name" className="fi2" autoComplete="name" placeholder="Full name" required /></div>
               <label className="chk"><input type="checkbox" name="agree" required /><span>I've read the proposal and the <a href="#terms" style={{ color: 'var(--accent)' }}>Terms and Conditions</a>, and I accept them.</span></label>
               <div className="noprint" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
-                <button type="submit" className="pbtn solid" style={{ padding: '0 32px', minHeight: 48 }} disabled={mode !== 'client'}>Sign proposal</button>
+                <button type="submit" className="pbtn solid" style={{ padding: '0 32px', minHeight: 48 }} disabled={mode !== 'client' || !!(meta.certPending && !meta.certPending.issues.length)}>Sign proposal</button>
+                {meta.certPending && !meta.certPending.issues.length && <span style={{ fontSize: 12, color: 'var(--mute2)', maxWidth: 220, textAlign: 'center' }}>Waiting on our review of your tax certificate</span>}
               </div>
             </form>
           )}
