@@ -3,6 +3,7 @@ import { requireUser, people } from '../../../../lib/auth.js';
 import { stageName } from '../../../../lib/leads.js';
 import { proposalFor, isPreview } from '../../../../lib/proposals.js';
 import { dropboxReady, listIntake } from '../../../../lib/dropbox.js';
+import { query } from '../../../../lib/db.js';
 import Nav from '../../../Nav.js';
 import Generator from './Generator.js';
 import './gen.css';
@@ -17,6 +18,9 @@ export default async function ProposalPage({ params }) {
   const x = await proposalFor(ref);
   if (!x) notFound();
   const { lead, p } = x;
+  // The client's ST-120, if one is on file: uploading one here marks the client exempt and takes the tax off.
+  const client = lead.client_id ? (await query(`select id, st120, tax_exempt from clients where id = $1`, [lead.client_id])).rows[0] : null;
+  const st120 = client?.st120 && /^https?:\/\//.test(client.st120) ? client.st120.split(/[\s,]+/)[0] : null;
   // Everything in the inquiry's Dropbox intake folder (their uploads plus the intake PDF), to open beside the proposal.
   let files = [], filesNote = '';
   if (!lead.dropbox_folder) filesNote = 'This inquiry has no Dropbox folder.';
@@ -39,13 +43,14 @@ export default async function ProposalPage({ params }) {
           name: lead.name, company: lead.company, email: lead.email, phone: lead.phone, stage: stageName(lead.stage), scope: lead.scope,
           project: lead.project_name, address: lead.address, neededBy: lead.needed_by ? (lead.needed_by instanceof Date ? lead.needed_by.toISOString() : String(lead.needed_by)).slice(0, 10) : '',
           clientType: lead.client_type, taxExempt: lead.tax_exempt, source: lead.source, createdAt: lead.created_at ? new Date(lead.created_at).toISOString() : '', owner: lead.owner,
-          dropboxUrl: lead.dropbox_url,
+          dropboxUrl: lead.dropbox_url, clientId: client?.id || null, st120,
         }}
         files={files}
         filesNote={filesNote}
         initial={p.data}
         status={status}
         preview={isPreview()}
+        dropbox={await dropboxReady()}
         me={who}
         partners={people()}
       />

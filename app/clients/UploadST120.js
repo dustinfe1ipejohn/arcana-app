@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 // Upload a client's ST-120: goes straight to the ST-120 folder in Dropbox, renamed "ST-120 - Client - date".
-export default function UploadST120({ clientId, has, compact = false, onErr }) {
+export default function UploadST120({ clientId, has, compact = false, onErr, onSaved }) {
   const router = useRouter();
   const [state, setState] = useState('');
   const [err, setErr] = useState('');
@@ -33,6 +33,7 @@ export default function UploadST120({ clientId, has, compact = false, onErr }) {
     if (!d.ok && d.error?.includes('yet')) { await new Promise((z) => setTimeout(z, 1500)); d = await post({ op: 'done', client_id: clientId, path: r.path }); }
     if (!d.ok) { setErr(d.error); setState(''); return; }
     setState(`Saved as "${d.name}"`);
+    if (onSaved) onSaved(d.name);
     router.refresh();
   }
   const busy = state && !state.startsWith('Saved');

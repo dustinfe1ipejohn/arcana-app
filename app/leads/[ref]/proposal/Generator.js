@@ -10,8 +10,9 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-US', { timeZone: 'Americ
 // The Proposal Generator: items (a title, qty, price and bullet lines), the job questions and payment terms.
 // Left: the files. Middle: the proposal. Right: totals, job questions, deposit link and Send. Changes save on their own.
 import QuestionGrid from '../../QuestionGrid.js';
+import UploadST120 from '../../../clients/UploadST120.js';
 
-export default function Generator({ refId, lead, files = [], filesNote = '', initial, status: initialStatus, preview, me, partners = ['Dustin', 'Jack'] }) {
+export default function Generator({ refId, lead, files = [], filesNote = '', initial, status: initialStatus, preview, dropbox = false, me, partners = ['Dustin', 'Jack'] }) {
   const [d, setD] = useState(() => ({ ...initial, checks: normalizeChecks(initial.checks || {}) }));
   const [status, setStatus] = useState(initialStatus);
   const [save, setSave] = useState('saved'); // saved | dirty | saving | error
@@ -257,6 +258,16 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                 <div className="pg-row" style={{ gap: 6 }}>
                   <button type="button" className={`gopt${!d.taxExempt ? ' on' : ''}`} onClick={() => set({ taxExempt: false })}>NYC 8.875%</button>
                   <button type="button" className={`gopt${d.taxExempt ? ' on' : ''}`} onClick={() => set({ taxExempt: true })}>Exempt · ST-120</button>
+                </div>
+                <div className="pg-row" style={{ gap: 8, marginTop: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 12.5 }}>
+                  {lead.st120 && <a href={lead.st120} target="_blank" rel="noreferrer">ST-120 on file ↗</a>}
+                  {!locked && lead.clientId && dropbox && (
+                    <UploadST120 compact clientId={lead.clientId} has={!!lead.st120} onErr={(e) => setMsg({ kind: 'err', text: e })}
+                      onSaved={() => { set({ taxExempt: true }); setMsg({ kind: 'ok', text: 'ST-120 saved to the client and tax taken off. The deposit is recalculated.' }); }} />
+                  )}
+                  {!lead.clientId && <span className="sub">Link this inquiry to a client to upload an ST-120.</span>}
+                  {d.taxExempt && !lead.st120 && <span style={{ color: '#9A5B00' }}>No ST-120 on file yet</span>}
+                  {locked && <span className="sub">Signed. To take the tax off now: Undo signature, choose Exempt, and send V2.</span>}
                 </div>
               </div>
             </div>
