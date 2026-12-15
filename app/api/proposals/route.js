@@ -1,6 +1,6 @@
 import { currentUser } from '../../../lib/auth.js';
 import { UserError } from '../../../lib/leads.js';
-import { approveProposal, retryDeposit, saveChecks, saveDraft, sendProposal } from '../../../lib/proposals.js';
+import { approveProposal, retryDeposit, undoSignature, saveChecks, saveDraft, sendProposal } from '../../../lib/proposals.js';
 
 export const maxDuration = 60;
 
@@ -19,6 +19,7 @@ export async function POST(req) {
       const r = await sendProposal(ref, body.data, origin, who);
       return Response.json({ ok: true, ...r });
     }
+    if (body?.op === 'unsign') return Response.json({ ok: true, ...(await undoSignature(ref, who, body.reason)) });
     if (body?.op === 'deposit') return Response.json({ ok: true, ...(await retryDeposit(ref, who)) });
     throw new UserError('Unknown request.');
   } catch (e) {

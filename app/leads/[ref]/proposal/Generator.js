@@ -360,6 +360,7 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
               </>
             )}
             <span className="saveflag">{locked ? `Signed · only the deposit link can change · ${saveText.toLowerCase()}` : saveText}</span>
+            {locked && <UndoSign refId={refId} />}
             {locked && !d.depositLink && (
               <button type="button" className="btn solid full" style={{ justifyContent: 'center' }} disabled={busy}
                 onClick={async () => {
@@ -386,5 +387,33 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
         </aside>
       </div>
     </>
+  );
+}
+
+// Signed by mistake: two presses and a reason. Voids the unpaid deposit invoice and reopens the proposal.
+function UndoSign({ refId }) {
+  const [open, setOpen] = useState(false);
+  const [why, setWhy] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  if (!open) return <button type="button" className="btn tight" onClick={() => setOpen(true)}>Undo signature…</button>;
+  return (
+    <div className="stack" style={{ gap: 8, border: '1px solid #C8423B', padding: 12, borderRadius: 4 }}>
+      <div style={{ fontSize: 13 }}>This voids the unpaid QuickBooks deposit invoice, removes the project number this signature created, moves the card back to Proposal sent, and reopens the proposal so you can edit and send it again as the next version. The client is not emailed.</div>
+      <input className="fi" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Why? e.g. signed by mistake while testing" />
+      {err && <div className="msg err" style={{ margin: 0 }}>{err}</div>}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" className="btn tight" style={{ background: '#C8423B', color: '#fff', borderColor: '#C8423B' }} disabled={busy || !why.trim()}
+          onClick={async () => {
+            setBusy(true); setErr('');
+            const r = await fetch('/api/proposals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: refId, op: 'unsign', reason: why }) }).catch(() => null);
+            const j = r ? await r.json().catch(() => ({})) : {};
+            setBusy(false);
+            if (!j.ok) { setErr(j.error || 'It did not go through. Try again.'); return; }
+            window.location.reload();
+          }}>{busy ? 'Undoing…' : 'Undo the signature'}</button>
+        <button type="button" className="btn tight" onClick={() => setOpen(false)} disabled={busy}>Cancel</button>
+      </div>
+    </div>
   );
 }
