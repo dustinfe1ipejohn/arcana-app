@@ -174,8 +174,27 @@ function Pane({ p }) {
               {p.ref && <a href={`/leads/${p.ref}`}>Ticket {p.ref}</a>}
               {p.ref && <a href={`/leads/${p.ref}/proposal`}>Proposal</a>}
               {p.dropbox_folder && <a href={folderUrl(p.dropbox_folder)} target="_blank" rel="noreferrer">Dropbox ↗</a>}
-              {p.monday_id && <a href={`https://arcanametals.monday.com/boards/18416053672/pulses/${p.monday_id}`} target="_blank" rel="noreferrer">Monday ↗</a>}
             </div>
+            <details className="pedit">
+              <summary className="btn tight" style={{ display: 'inline-flex' }}>Edit details</summary>
+              <form method="post" action="/api/projects" className="stack" style={{ gap: 10, marginTop: 10 }}>
+                {hidden('edit')}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  {[['code', 'Project number', p.code], ['name', 'Job name', p.name], ['company', 'Company', p.company], ['client_name', 'Contact name', p.client_name],
+                    ['email', 'Email', p.email], ['phone', 'Phone', p.phone], ['total', 'Contract total', p.total != null ? String(Number(p.total)) : '']].map(([k, l, v]) => (
+                    <label key={k} className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">{l}</span><input name={k} className="fi" defaultValue={v || ''} required={k === 'name'} /></label>
+                  ))}
+                  <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Goes out by</span>
+                    <select name="exit" className="fi" defaultValue={p.exit || ''}><option value="">—</option><option>Client Pickup</option><option>Delivery</option><option>Installation</option><option>Crated Shipment</option></select>
+                  </label>
+                  <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Kickoff</span><input type="date" name="kickoff" className="fi" defaultValue={iso(p.kickoff)} /></label>
+                  <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Deadline</span><input type="date" name="deadline" className="fi" defaultValue={iso(p.deadline)} /></label>
+                </div>
+                <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Project address</span><input name="address" className="fi" defaultValue={p.address || ''} /></label>
+                <div className="sub" style={{ fontSize: 12 }}>The time clock shows this job as "{p.code || 'number'} - {p.company || p.client_name || 'Company'} | {p.name}" and updates within 5 minutes. Changes are logged.</div>
+                <div><button className="btn tight solid">Save changes</button></div>
+              </form>
+            </details>
           </section>
 
           {pr ? (
