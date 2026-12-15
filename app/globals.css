@@ -13,16 +13,29 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .pad { padding-left: clamp(16px, 3vw, 32px); padding-right: clamp(16px, 3vw, 32px); }
 
 /* App header */
-.nav { background: var(--ink); color: #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 32px; min-height: 60px; }
+.nav { background: var(--ink); color: #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 32px; min-height: 76px; position: relative; z-index: 30; }
 .nav .logo { display: flex; align-items: center; min-height: 44px; }
-.nav .logo img { width: 92px; height: auto; filter: invert(1); display: block; }
+.nav .logo img { height: 36px; width: auto; display: block; }
 .nav nav { display: flex; flex-wrap: wrap; gap: 4px; margin-right: auto; }
-.nav nav > a, .nav nav > span { display: inline-flex; align-items: center; min-height: 60px; padding: 0 14px; font-size: 14px; letter-spacing: .1em; text-transform: uppercase; text-decoration: none; color: #CFCCC7; border-bottom: 2px solid transparent; }
+.nav nav > a, .nav nav > span { display: inline-flex; align-items: center; min-height: 76px; padding: 0 14px; font-size: 14px; letter-spacing: .1em; text-transform: uppercase; text-decoration: none; color: #CFCCC7; border-bottom: 2px solid transparent; }
 .nav nav a.on { color: #fff; font-weight: 400; border-bottom-color: #fff; }
 .nav nav > span { opacity: .45; cursor: default; }
 .nav .count { font-size: 11px; font-weight: 400; background: var(--flag-line); color: #fff; border-radius: 9px; padding: 3px 7px; margin-left: 8px; letter-spacing: 0; }
 .nav .me { display: flex; align-items: center; gap: 14px; font-size: 13px; color: #CFCCC7; }
 .nav .me .av { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--ink2); color: #fff; font-size: 12px; font-weight: 400; }
+.nav .team { display: flex; gap: 4px; text-decoration: none; }
+.nav .tb { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 4px; box-sizing: border-box; border-radius: 14px; font-size: 11px; letter-spacing: .04em; color: #8E8A85; border: 1px solid #4A4643; }
+.nav .tb.in { background: #2F6B45; border-color: #4FA36E; color: #fff; }
+.nav .appr { position: relative; }
+.nav .appr summary { list-style: none; cursor: pointer; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; padding: 8px 12px; border: 1px solid #6A6560; color: #CFCCC7; border-radius: 16px; }
+.nav .appr summary::-webkit-details-marker { display: none; }
+.nav .appr.mine summary { background: var(--flag-line); border-color: var(--flag-line); color: #fff; }
+.nav .appr-list { position: absolute; right: 0; top: calc(100% + 8px); background: #fff; color: var(--ink); min-width: 300px; box-shadow: 0 12px 30px rgba(0,0,0,.25); border: 1px solid #ddd; padding: 6px 0; z-index: 40; }
+.nav .appr-h { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #7a7570; padding: 8px 14px 4px; }
+.nav .appr-list a { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px; text-decoration: none; color: var(--ink); }
+.nav .appr-list a:hover { background: #f3f1ee; }
+.nav .appr-list b { font-weight: 400; font-size: 14px; }
+.nav .appr-list span { font-size: 12px; color: #7a7570; }
 .nav .me button { background: none; border: 0; color: #CFCCC7; cursor: pointer; font-size: 13px; text-decoration: underline; padding: 0; }
 
 /* Page header row */
@@ -110,7 +123,9 @@ label.meta { display: block; margin-bottom: 6px; }
   .kv { grid-template-columns: 1fr; gap: 2px; }
   .kv dd { margin-bottom: 8px; }
   .nav { gap: 0 16px; }
-  .nav nav > a, .nav nav > span { padding: 0 8px; font-size: 12px; min-height: 48px; }
+  .nav nav > a, .nav nav > span { padding: 0 8px; font-size: 12px; min-height: 52px; }
+  .nav .logo img { height: 30px; }
+  .nav .appr-list { right: auto; left: 0; max-width: calc(100vw - 32px); }
 }
 
 /* Clients table: tight rows, type pills, contact card */
