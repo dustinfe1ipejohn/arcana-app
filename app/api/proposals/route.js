@@ -15,7 +15,9 @@ export async function POST(req) {
     if (body?.op === 'checks') { await saveChecks(ref, body.checks, who); return Response.json({ ok: true }); }
     if (body?.op === 'approve') return Response.json({ ok: true, ...(await approveProposal(ref, body.data, who)) });
     if (body?.op === 'send') {
-      const origin = process.env.APP_ORIGIN || new URL(req.url).origin;
+      // Live site: client links always use app.arcana.work, whatever address the sender is on. Preview: its own address.
+      const live = process.env.VERCEL_ENV === 'production' && (process.env.APP_URL || 'https://app.arcana.work');
+      const origin = (process.env.APP_ORIGIN || live || new URL(req.url).origin).replace(/\/$/, '');
       const r = await sendProposal(ref, body.data, origin, who);
       return Response.json({ ok: true, ...r });
     }

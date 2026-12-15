@@ -103,7 +103,8 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
   }
   const saveText = { saved: 'All changes saved', dirty: 'Saving…', saving: 'Saving…', error: 'Not saved' }[save];
   const [origin, setOrigin] = useState('');
-  useEffect(() => setOrigin(window.location.origin), []);
+  // Same address the client was emailed: app.arcana.work on the live site, whatever host this is otherwise.
+  useEffect(() => setOrigin(/\.vercel\.app$/.test(window.location.hostname) && !/-git-/.test(window.location.hostname) ? 'https://app.arcana.work' : window.location.origin), []);
   const clientLink = `${origin}/p/${status.token}`;
 
   return (
