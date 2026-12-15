@@ -1,16 +1,17 @@
 import { currentUser } from '../../../../lib/auth.js';
 import { getLead } from '../../../../lib/leads.js';
 import { query } from '../../../../lib/db.js';
-import { dropboxReady, intakePath, intakeUploadLinks, listIntake, folderUrl } from '../../../../lib/dropbox.js';
+import { dropboxReady, expandZips, intakePath, intakeUploadLinks, isZip, listIntake, folderUrl } from '../../../../lib/dropbox.js';
 
 export const runtime = 'nodejs';
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const MAX = 150 * 1024 * 1024;
 const bad = (error, status = 400) => Response.json({ ok: false, error }, { status });
 
 // POST { op: 'links', ref, files: [{ name, size }] } → one Dropbox upload link per file
-// POST { op: 'done', ref, names }                    → record the files on the inquiry and log who added them
+// POST { op: 'done', ref, names }                    → unzip any .zip, record the files on the inquiry and log who added them
+// POST { op: 'unzip', ref }                           → unzip any .zip already in 01_Intake (zip deleted)
 export async function POST(req) {
   const who = await currentUser();
   if (!who) return bad('Your sign-in expired. Refresh the page and sign in again.', 401);
@@ -30,7 +31,18 @@ export async function POST(req) {
       if (!r.dropbox_folder) await query(`update inquiries set dropbox_folder = $1, dropbox_url = $2 where id = $3`, [folder, folderUrl(folder), r.id]);
       return Response.json({ ok: true, links });
     }
-    if (body.op === 'done') {
+    if (body.op === 'done' || body.op === 'unzip') {
+      let notes = [];
+      const before = await listIntake(intake);
+      if (before.some((f) => isZip(f.name))) {
+        notes = (await expandZips(intake, before.map((f) => f.name))).notes;
+        for (const n of notes) await query(`insert into inquiry_events (inquiry_id, who, kind, body) values ($1,$2,'note',$3)`, [r.id, who, n]);
+      }
+      if (body.op === 'unzip') {
+        const list = await listIntake(intake);
+        await query(`update inquiries set file_names = $1 where id = $2`, [list.map((f) => f.name), r.id]);
+        return Response.json({ ok: true, notes: notes.length ? notes : ['No .zip files in the intake folder.'] });
+      }
       const list = await listIntake(intake);
       await query(`update inquiries set file_names = $1 where id = $2`, [list.map((f) => f.name), r.id]);
       const names = (Array.isArray(body.names) ? body.names : []).map((n) => String(n).slice(-120)).slice(0, 30);

@@ -269,7 +269,7 @@ export default function Inquire({ siteKey, bigFiles = false }) {
                   <span>Attach files <span style={{ color: 'var(--mute2)' }}>· optional · {bigFiles ? 'up to 150 MB each' : 'up to 4 MB in total'}</span></span>
                 </label>
                 <span style={{ fontSize: 13, color: 'var(--mute)', lineHeight: 1.5 }}>PDFs and photos (JPG, PNG, HEIC) work best. 3D models and CAD are welcome too (STEP, 3DM, SKP, STL, OBJ, DWG, DXF). Please don't send ZIP files: attach the files themselves.</span>
-                <input id="f-files" className="iq-sr" type="file" multiple accept=".pdf,image/*,.heic,.dwg,.dxf,.3dm,.step,.stp,.skp,.stl,.obj,.iges,.igs,.f3d,.sldprt,.x_t"
+                <input id="f-files" className="iq-sr" type="file" multiple accept=".pdf,image/*,.heic,.zip,.dwg,.dxf,.3dm,.step,.stp,.skp,.stl,.obj,.iges,.igs,.f3d,.sldprt,.x_t"
                   onChange={(e) => { const add = [...(e.target.files || [])]; setFiles((fs) => [...fs, ...add]); e.target.value = ''; }} />
                 {files.length > 0 && (
                   <div className="iq-files">

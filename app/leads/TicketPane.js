@@ -72,7 +72,7 @@ export default async function TicketPane({ r }) {
             )}
             {r.file_names.filter((n) => !shown.has(n)).length > 0 && <div className="sub" style={{ fontSize: 13 }}>{r.file_names.filter((n) => !shown.has(n)).join(' · ')}</div>}
             {!r.file_names.length && <div className="sub" style={{ fontSize: 14 }}>No files yet.</div>}
-            {box ? <AddFiles refId={r.ref} /> : <div className="sub" style={{ fontSize: 13 }}>Connect Dropbox in <a href="/settings">Settings</a> to add files.</div>}
+            {box ? <AddFiles refId={r.ref} hasZip={(r.file_names || []).some((n) => /\.zip$/i.test(n))} /> : <div className="sub" style={{ fontSize: 13 }}>Connect Dropbox in <a href="/settings">Settings</a> to add files.</div>}
           </section>
         </div>
 

@@ -1,6 +1,6 @@
 import { UserError } from '../../../lib/leads.js';
 import { ipHash, rateLimit, verifyTurnstile, readInquiry, saveInquiry, intakePdf, sendInquiryEmails, readTicket } from '../../../lib/inquiry.js';
-import { dropboxReady, moveUploads, putFile, thumbnails } from '../../../lib/dropbox.js';
+import { dropboxReady, expandZips, isZip, moveUploads, putFile, thumbnails } from '../../../lib/dropbox.js';
 import { query } from '../../../lib/db.js';
 
 export const runtime = 'nodejs';
@@ -39,6 +39,12 @@ export async function POST(req) {
         const box = await moveUploads(batch, meta.ref, d.company || d.name);
         full.folderUrl = box.url;
         full.fileNames = box.files.map((f) => f.name);
+        if (full.fileNames.some(isZip)) {
+          const z = await expandZips(box.intake, full.fileNames, { deadline: Date.now() + 30000 });
+          full.fileNames = z.names;
+          box.files = z.names.map((name) => ({ name }));
+          for (const n of z.notes) await query(`insert into inquiry_events (inquiry_id, who, kind, body) values ($1, 'App', 'note', $2)`, [meta.id, n]);
+        }
         full.certName = full.fileNames.find((n) => n.startsWith('Tax certificate - '));
         await query(`update inquiries set file_names = $1, cert_name = $2, dropbox_folder = $3, dropbox_url = $4 where id = $5`,
           [full.fileNames, full.certName || null, box.folder, box.url, meta.id]);
