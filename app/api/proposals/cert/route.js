@@ -1,5 +1,5 @@
 import { currentUser } from '../../../../lib/auth.js';
-import { dropboxReady, st120Name, st120UploadLink, st120Saved, st120Folder } from '../../../../lib/dropbox.js';
+import { dropboxReady, st120Name, st120UploadLink, st120Saved, st120Folder, inquiryRoot } from '../../../../lib/dropbox.js';
 import { readCert, certPathFromUrl, logCertAccepted } from '../../../../lib/certs.js';
 import { checkCert } from '../../../../lib/proposalModel.js';
 
@@ -16,7 +16,7 @@ export async function POST(req) {
   try {
     if (b.op === 'accept') {
       const c = b.cert || {};
-      if (!String(c.path || '').startsWith(st120Folder() + '/')) return Response.json({ ok: false, error: 'Read the certificate first.' }, { status: 400 });
+      if (!String(c.path || '').startsWith(st120Folder() + '/') && !String(c.path || '').startsWith(inquiryRoot() + '/')) return Response.json({ ok: false, error: 'Read the certificate first.' }, { status: 400 });
       const block = checkCert(c, billTo).find((x) => x.block);
       if (block) return Response.json({ ok: false, error: block.text }, { status: 400 });
       const acceptedAt = new Date().toISOString();

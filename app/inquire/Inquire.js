@@ -1,8 +1,10 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { checkCert } from '../../lib/proposalModel.js';
 
 const TYPES = ['Individual', 'Artist/Studio', 'Gallery/Art Institution', 'Architect', 'Designer', 'Contractor/Fabricator', 'Commercial/Retail', 'Homeowner', 'Other'];
-const taxable = (t) => !!t && t !== 'Individual' && t !== 'Homeowner';
+// Anyone can be exempt with the right form (homeowners: ST-124 for installed work), so the question shows for every type.
+const taxable = (t) => !!t;
 const MAX = 4 * 1024 * 1024; // without Dropbox: Vercel's request limit
 const MAX_ONE = 150 * 1024 * 1024; // with Dropbox: per file
 const MAX_COUNT = 15;
@@ -14,6 +16,7 @@ export default function Inquire({ siteKey, bigFiles = false }) {
   const [v, setV] = useState(EMPTY);
   const [files, setFiles] = useState([]);
   const [cert, setCert] = useState(null);
+  const [read, setRead] = useState(null); // { busy } | { cert } | { skipped } | { error }
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [prog, setProg] = useState(null); // { i, n, pct } while uploading
@@ -95,12 +98,24 @@ export default function Inquire({ siteKey, bigFiles = false }) {
     });
   }
 
+  // Reads the certificate as soon as it's attached, so problems show before sending.
+  async function checkFile(f) {
+    setCert(f); setRead(null);
+    if (!f) return;
+    setRead({ busy: true });
+    const fd = new FormData();
+    fd.append('file', f); fd.append('company', v.company); fd.append('name', v.name);
+    const r = await fetch('/api/inquire/cert', { method: 'POST', body: fd }).then((x) => x.json()).catch(() => ({ ok: true, skipped: 'We could not check it automatically. Send it anyway and we will review it.' }));
+    setRead(r.ok ? (r.cert ? { cert: r.cert } : { skipped: r.skipped }) : { error: r.error });
+  }
+
   async function send() {
     setBusy(true); setErr('');
     const withCert = !!(cert && v.tax_exempt && taxable(v.client_type));
     const fd = new FormData();
     for (const [k, val] of Object.entries(v)) fd.append(k, k === 'tax_exempt' ? (val && taxable(v.client_type) ? 'yes' : '') : val);
     fd.append('website', hp.current?.value || '');
+    if (withCert && read?.cert) fd.append('cert_read', JSON.stringify(read.cert));
     const ts = document.querySelector('[name="cf-turnstile-response"]');
     try {
       const all = [...(withCert ? [{ f: cert, kind: 'cert' }] : []), ...files.map((f) => ({ f, kind: 'file' }))];
@@ -229,8 +244,9 @@ export default function Inquire({ siteKey, bigFiles = false }) {
                         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
                         <span>{cert ? 'Attached: ' + cert.name : 'Upload your exemption certificate · PDF or photo'}</span>
                       </label>
-                      <input id="f-cert" className="iq-sr" type="file" accept=".pdf,image/*" onChange={(e) => setCert(e.target.files?.[0] || null)} />
-                      <span className="iq-hint">ST-120 if you're reselling to your client, ST-119.1 for exempt organizations, ST-120.1 for contractors. Optional now, but we need it before we invoice.</span>
+                      <input id="f-cert" className="iq-sr" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(e) => checkFile(e.target.files?.[0] || null)} />
+                      <CertResult read={read} billTo={v.company || v.name} />
+                      <span className="iq-hint">The certificate has to be from whoever we bill. ST-120 if you're reselling to your client (with your Certificate of Authority number), ST-124 if you own the property and we're installing permanent work, ST-119.1 for exempt organizations. Optional now, but we need it before we invoice.</span>
                     </>
                   )}
                 </div>
@@ -307,6 +323,26 @@ export default function Inquire({ siteKey, bigFiles = false }) {
           )}
         </div>
       </main>
+    </div>
+  );
+}
+
+// What the certificate check found, worded for the visitor. Re-checks as they edit their name or company.
+function CertResult({ read, billTo }) {
+  if (!read) return null;
+  if (read.busy) return <span className="iq-hint">Checking your certificate…</span>;
+  if (read.error) return <span className="iq-hint" style={{ color: '#B3261E' }}>{read.error}</span>;
+  if (read.skipped) return <span className="iq-hint">{read.skipped}</span>;
+  const c = read.cert;
+  const issues = checkCert(c, String(billTo || '').trim()).map((x) => ({ ...x, text: x.text.replace('this proposal bills', 'you entered').replace('Fill in Bill to first.', 'Enter your name or company above.').split(' Bill the purchaser')[0] }));
+  const block = issues.filter((x) => x.block);
+  return (
+    <div className="iq-hint" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <span>Reads as {c.type || 'an unknown form'}{c.purchaser ? ` from ${c.purchaser}` : ''}.</span>
+      {block.length === 0
+        ? <span style={{ color: '#2E6B2E' }}>Looks complete. We'll confirm it when we prepare your proposal.</span>
+        : block.map((x, i) => <span key={i} style={{ color: '#B3261E' }}>{x.text}</span>)}
+      {block.length > 0 && <span>You can still send this inquiry; we'll sort out the certificate with you. Without a valid one, the proposal will include sales tax.</span>}
     </div>
   );
 }
