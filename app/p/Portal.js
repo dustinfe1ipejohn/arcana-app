@@ -32,7 +32,7 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
           <div className="pp-title">
             <span className="kick">Proposal</span>
             <h1>{data.title}</h1>
-            <span style={{ fontSize: 14, color: 'var(--mute)' }}>{[num, data.showAddress !== false && data.address, data.preparedFor && `Prepared for ${data.preparedFor}`].filter(Boolean).join(' · ')}</span>
+            <span style={{ fontSize: 14, color: 'var(--mute)' }}>{[num, data.showAddress !== false && data.address, data.preparedFor && `Prepared for ${data.preparedFor}`, data.billTo && data.billTo !== data.preparedFor && `Bill to ${data.billTo}`].filter(Boolean).join(' · ')}</span>
             <div className="pp-set">
               <div className="pp-f"><span className="l">Proposal</span><span className="v">{vLabel}</span></div>
               <div className="pp-f"><span className="l">Issued</span><span className="v">{day(meta.issued) || 'Draft'}</span></div>

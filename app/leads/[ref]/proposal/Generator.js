@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { CHECKS, CUSTOM_FINISH, FINISHES, ITEM_CHECKS, SECTIONS, qtyN, dimsLine, dimsTag, itemTitle, approvalKey, derive, money, normalizeChecks, titleCase, titleLines } from '../../../../lib/proposalModel.js';
+import { billToOf, checkCert, CHECKS, CUSTOM_FINISH, FINISHES, ITEM_CHECKS, SECTIONS, qtyN, dimsLine, dimsTag, itemTitle, approvalKey, derive, money, normalizeChecks, titleCase, titleLines } from '../../../../lib/proposalModel.js';
 import IntakePane from './IntakePane.js';
 
 // Timeline choices for Payments and terms (shown on the client's proposal as "Estimated … from signing").
@@ -10,7 +10,7 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-US', { timeZone: 'Americ
 // The Proposal Generator: items (a title, qty, price and bullet lines), the job questions and payment terms.
 // Left: the files. Middle: the proposal. Right: totals, job questions, deposit link and Send. Changes save on their own.
 import QuestionGrid from '../../QuestionGrid.js';
-import UploadST120 from '../../../clients/UploadST120.js';
+import CertBox from './CertBox.js';
 
 export default function Generator({ refId, lead, files = [], filesNote = '', initial, status: initialStatus, preview, dropbox = false, me, partners = ['Dustin', 'Jack'] }) {
   const [d, setD] = useState(() => ({ ...initial, checks: normalizeChecks(initial.checks || {}) }));
@@ -21,6 +21,14 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
   const [busy, setBusy] = useState(false);
   const first = useRef(true);
   const locked = status.status === 'signed';
+  // Bill to changed so the accepted certificate no longer matches: tax goes back on until it's sorted out.
+  useEffect(() => {
+    if (locked || !d.taxExempt) return;
+    if (!d.cert?.acceptedAt || checkCert(d.cert, billToOf(d)).some((c) => c.block)) {
+      setD((x) => ({ ...x, taxExempt: false, cert: x.cert ? { ...x.cert, acceptedAt: '', acceptedBy: '' } : null }));
+      setMsg({ kind: 'err', text: 'Tax is back on: the tax certificate does not match Bill to any more.' });
+    }
+  }, [d.billTo, d.preparedFor, d.taxExempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const v = useMemo(() => derive(d), [d]);
   const totalHrs = Math.round((d.hours || []).reduce((t, h) => t + (Number(String(h.hrs || '').replace(/[^\d.]/g, '')) || 0), 0) * 10) / 10;
@@ -128,6 +136,7 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
             <div className="pg-fields" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(0,1.4fr) minmax(0,1.6fr)' }}>
               <div><label htmlFor="g-title">Proposal title</label><input id="g-title" className="fi" value={d.title} onChange={(e) => set({ title: e.target.value })} /></div>
               <div><label htmlFor="g-for">Prepared for</label><input id="g-for" className="fi" value={d.preparedFor} onChange={(e) => set({ preparedFor: e.target.value })} /></div>
+              <div><label htmlFor="g-bill" title="The QuickBooks invoice and any tax certificate must be in this name">Bill to</label><input id="g-bill" className="fi" value={d.billTo || ''} placeholder={d.preparedFor || 'Same as Prepared for'} onChange={(e) => set({ billTo: e.target.value })} /></div>
               <div>
                 <label className="pg-addr-on"><input type="checkbox" checked={d.showAddress !== false} onChange={(e) => set({ showAddress: e.target.checked })} /> Site address</label>
                 {d.showAddress !== false
@@ -257,19 +266,17 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
               <div><label>Sales tax</label>
                 <div className="pg-row" style={{ gap: 6 }}>
                   <button type="button" className={`gopt${!d.taxExempt ? ' on' : ''}`} onClick={() => set({ taxExempt: false })}>NYC 8.875%</button>
-                  <button type="button" className={`gopt${d.taxExempt ? ' on' : ''}`} onClick={() => set({ taxExempt: true })}>Exempt · ST-120</button>
-                </div>
-                <div className="pg-row" style={{ gap: 8, marginTop: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 12.5 }}>
-                  {lead.st120 && <a href={lead.st120} target="_blank" rel="noreferrer">ST-120 on file ↗</a>}
-                  {!locked && lead.clientId && dropbox && (
-                    <UploadST120 compact clientId={lead.clientId} has={!!lead.st120} onErr={(e) => setMsg({ kind: 'err', text: e })}
-                      onSaved={() => { set({ taxExempt: true }); setMsg({ kind: 'ok', text: 'ST-120 saved to the client and tax taken off. The deposit is recalculated.' }); }} />
-                  )}
-                  {!lead.clientId && <span className="sub">Link this inquiry to a client to upload an ST-120.</span>}
-                  {d.taxExempt && !lead.st120 && <span style={{ color: '#9A5B00' }}>No ST-120 on file yet</span>}
-                  {locked && <span className="sub">Signed. To take the tax off now: Undo signature, choose Exempt, and send V2.</span>}
+                  <button type="button" className={`gopt${d.taxExempt ? ' on' : ''}`} onClick={() => {
+                    if (d.cert?.acceptedAt && !checkCert(d.cert, billToOf(d)).some((c) => c.block)) set({ taxExempt: true });
+                    else setMsg({ kind: 'err', text: 'Exempt needs an accepted tax certificate from whoever is billed. Upload it below.' });
+                  }}>Exempt · certificate</button>
                 </div>
               </div>
+            </div>
+            <div className="pg-cert">
+            <CertBox refId={refId} cert={d.cert} billTo={billToOf(d)} onFile={lead.st120} locked={locked} dropbox={dropbox}
+              onChange={(patch) => { set(patch); if (patch.taxExempt) setMsg({ kind: 'ok', text: 'Certificate accepted. Tax is off and the deposit is recalculated.' }); }} />
+            {locked && !d.cert?.acceptedAt && <span className="sub" style={{ fontSize: 12.5 }}>Signed. To take the tax off now: Undo signature, add the certificate, and send V2.</span>}
             </div>
             <div className="pg-ms" aria-label="Project milestones">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
