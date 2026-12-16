@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { billToOf, checkCert, CHECKS, CUSTOM_FINISH, FINISHES, ITEM_CHECKS, SECTIONS, qtyN, dimsLine, dimsTag, itemTitle, approvalKey, derive, money, normalizeChecks, titleCase, titleLines, deadlinePlan, fmtDate } from '../../../../lib/proposalModel.js';
+import { billToOf, checkCert, CHECKS, CUSTOM_FINISH, FINISHES, ITEM_CHECKS, SECTIONS, qtyN, dimsLine, dimsTag, itemTitle, approvalKey, derive, money, normalizeChecks, titleCase, titleLines, deadlinePlan, deadlineOn, fmtDate } from '../../../../lib/proposalModel.js';
 import IntakePane from './IntakePane.js';
 
 // Timeline choices for Payments and terms (shown on the client's proposal as "Estimated … from signing").
@@ -146,29 +146,25 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                   ? <input id="g-addr" className="fi" aria-label="Site address" value={d.address} onChange={(e) => set({ address: e.target.value })} />
                   : <div className="sub" style={{ fontSize: 12, paddingTop: 10 }}>Not shown on the proposal</div>}
               </div>
+              <div style={{ gridColumn: 'span 2' }}>
+                <label className="pg-addr-on pg-dl-on"><input type="checkbox" checked={!!d.useDeadline} onChange={(e) => set({ useDeadline: e.target.checked, ...(e.target.checked && !d.deadline && lead.neededBy ? { deadline: lead.neededBy } : {}) })} /> Deadline</label>
+                {d.useDeadline
+                  ? <input id="g-dl" className="fi" type="date" aria-label="Deadline" style={{ width: 190 }} value={d.deadline || ''} onChange={(e) => set({ deadline: e.target.value })} />
+                  : <div className="sub" style={{ fontSize: 12, paddingTop: 10 }}>Off: the proposal gives {d.timeline ? `the ${d.timeline} window` : 'the timeline'}{lead.neededBy ? ` (client asked for ${fmtDate(lead.neededBy, { month: 'short', day: 'numeric' })})` : ''}</div>}
+              </div>
             </div>
-            {(() => {
+            {d.useDeadline && (() => {
               const todayNY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
               const dp = deadlinePlan(d.deadline, d.timeline, todayNY);
               const tight = dp?.weeks && dp.lateDays > 0;
               const soon = dp?.weeks && !tight && dp.daysLeft <= 7;
               return (
                 <div className={`pg-dl${tight ? ' bad' : soon ? ' soon' : ''}`}>
-                  <div>
-                    <label htmlFor="g-dl">Deadline · needed by</label>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <input id="g-dl" className="fi" type="date" value={d.deadline || ''} onChange={(e) => set({ deadline: e.target.value })} />
-                      {d.deadline && <button type="button" className="btn tight" onClick={() => set({ deadline: '' })} aria-label="Clear the deadline">×</button>}
-                    </div>
-                    {lead.neededBy && lead.neededBy !== d.deadline && <button type="button" className="pg-dl-from" onClick={() => set({ deadline: lead.neededBy })}>Client asked for {fmtDate(lead.neededBy)} on the inquiry: use it</button>}
-                  </div>
-                  <div className="pg-dl-say">
-                    {!d.deadline ? <span className="sub" style={{ fontSize: 13 }}>No deadline. {lead.neededBy ? '' : 'The client didn’t give one on the inquiry.'}</span>
-                      : !dp?.weeks ? <span>Pick a timeline under Payments and terms to check this date.</span>
-                      : tight ? <span><b>Can’t make it on {d.timeline}.</b> Signed with the deposit today, the long end lands {fmtDate(dp.ifToday)}: {dp.lateDays} day{dp.lateDays === 1 ? '' : 's'} late. Shorten the timeline, move the date, or say it’s a rush. It stays off the client’s copy until it works.</span>
-                      : <span>To make {fmtDate(d.deadline)} on {d.timeline}: <b>signed and deposit paid by {fmtDate(dp.startBy)}</b>{soon ? ` (${dp.daysLeft <= 0 ? 'today' : `${dp.daysLeft} day${dp.daysLeft === 1 ? '' : 's'} from now`})` : ''}.</span>}
-                    {d.deadline && <label className="pg-addr-on" style={{ marginTop: 6 }}><input type="checkbox" checked={d.showDeadline !== false} onChange={(e) => set({ showDeadline: e.target.checked })} /> Show on the proposal, with the sign-and-deposit-by date</label>}
-                  </div>
+                  {!d.deadline ? <span>Pick the date. The proposal will promise it instead of the timeline window.</span>
+                    : !dp?.weeks ? <span>Pick our lead time under Payments and terms to check this date.</span>
+                    : tight ? <span><b>Tight: {fmtDate(d.deadline)} is inside our {d.timeline} lead time.</b> Signed with the deposit today, the long end lands {fmtDate(dp.ifToday)}, {dp.lateDays} day{dp.lateDays === 1 ? '' : 's'} late. The proposal still promises {fmtDate(d.deadline)}, so only send it if this is a rush you can make.</span>
+                    : <span><b>Delivery by {fmtDate(d.deadline)}</b> replaces the {d.timeline} window on the proposal. It holds if the proposal is <b>signed and the deposit paid by {fmtDate(dp.startBy)}</b>{soon ? ` (${dp.daysLeft <= 0 ? 'today' : `${dp.daysLeft} day${dp.daysLeft === 1 ? '' : 's'} from now`})` : ''}; the proposal says so.</span>}
+                  {lead.neededBy && d.deadline && lead.neededBy !== d.deadline && <button type="button" className="pg-dl-from" onClick={() => set({ deadline: lead.neededBy })}>Client asked for {fmtDate(lead.neededBy)} on the inquiry: use it</button>}
                 </div>
               );
             })()}
@@ -285,7 +281,7 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
             <h2 style={{ fontSize: 16 }}>Payments and terms</h2>
             <div className="pg-fields" style={{ gridTemplateColumns: '120px minmax(0,1fr) minmax(0,1.4fr)' }}>
               <div><label htmlFor="g-dep">Deposit %</label><input id="g-dep" className="fi" type="number" min="0" max="100" value={d.depositPct} onChange={(e) => set({ depositPct: e.target.value })} /></div>
-              <div><label htmlFor="g-tl">Timeline after signing</label>
+              <div><label htmlFor="g-tl" title={deadlineOn(d) ? 'Not shown to the client while the deadline is on; used to work out the sign-and-deposit-by date' : ''}>{deadlineOn(d) ? 'Our lead time · internal' : 'Timeline after signing'}</label>
                 <select id="g-tl" className="fi" value={d.timeline || ''} onChange={(e) => set({ timeline: e.target.value })}>
                   <option value="">Choose…</option>
                   {[...new Set([...TIMELINES, ...(d.timeline && !TIMELINES.includes(d.timeline) ? [d.timeline] : [])])].map((t) => <option key={t} value={t}>{t}</option>)}
@@ -309,7 +305,7 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
             <div className="pg-ms" aria-label="Project milestones">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                 <span className="pg-lbl" style={{ margin: 0 }}>Project milestones</span>
-                <span className="sub" style={{ fontSize: 12 }}>{d.timeline ? `Estimated ${d.timeline} from signing` : 'Pick a timeline'} · follows the job questions</span>
+                <span className="sub" style={{ fontSize: 12 }}>{deadlineOn(d) ? `Delivery by ${fmtDate(d.deadline)} (deadline)` : d.timeline ? `Estimated ${d.timeline} from signing` : 'Pick a timeline'} · follows the job questions</span>
               </div>
               <div className="pg-msrow">
                 {v.milestones.map((m, i) => (

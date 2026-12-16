@@ -51,7 +51,7 @@ export default async function ProposalPage({ params }) {
         }}
         files={files}
         filesNote={filesNote}
-        initial={p.data.deadline === undefined ? { ...p.data, deadline: lead.needed_by ? new Date(lead.needed_by).toISOString().slice(0, 10) : '', showDeadline: true } : p.data}
+        initial={p.data.deadline === undefined ? { ...p.data, deadline: lead.needed_by ? new Date(lead.needed_by).toISOString().slice(0, 10) : '', useDeadline: !!lead.needed_by } : p.data}
         status={status}
         preview={isPreview()}
         dropbox={await dropboxReady()}
