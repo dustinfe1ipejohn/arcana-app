@@ -3,6 +3,7 @@ import { viewDays, calendarItems, pendingTimeOff, upcomingTimeOff, offSpan, feed
 import Nav from '../Nav.js';
 import Msg from '../Msg.js';
 import CalendarGrid from './CalendarGrid.js';
+import { throughlines } from '../../lib/gantt.js';
 import CopyField from './CopyField.js';
 import './dashboard.css';
 
@@ -21,7 +22,7 @@ export default async function Dashboard({ searchParams }) {
   const anchor = isYmd(sp.d) ? sp.d : today;
   const ymds = viewDays(view, anchor);
   const from = ymds[0], to = ymds.at(-1);
-  const [items, pending, upcoming] = await Promise.all([calendarItems(from, to), pendingTimeOff(), upcomingTimeOff(14)]);
+  const [items, pending, upcoming, lines] = await Promise.all([calendarItems(from, to), pendingTimeOff(), upcomingTimeOff(14), throughlines(from, to)]);
   const month = anchor.slice(0, 7);
   const days = ymds.map((d) => ({
     ymd: d, today: d === today, past: d < today, weekend: [0, 6].includes(new Date(d + 'T12:00:00Z').getUTCDay()), out: view === 'month' && d.slice(0, 7) !== month,
@@ -41,7 +42,7 @@ export default async function Dashboard({ searchParams }) {
     <>
       <Nav who={who} active="dashboard" />
       <div className="bar pad">
-        <div className="title"><h1>{title}</h1><div className="sub">Drag a job date to move it · the change is logged on the job</div></div>
+        <div className="title"><h1>{title}</h1><div className="sub">Job lines come from each project’s schedule · drag a job date to move it, the change is logged on the job</div></div>
         <div className="seg" role="group" aria-label="View">
           <a href={`/dashboard${isYmd(sp.d) ? `?d=${sp.d}` : ''}`} className={view === '2w' ? 'on' : ''} aria-current={view === '2w' ? 'page' : undefined}>2 weeks</a>
           <a href={`/dashboard?view=month${isYmd(sp.d) ? `&d=${sp.d}` : ''}`} className={view === 'month' ? 'on' : ''} aria-current={view === 'month' ? 'page' : undefined}>Month</a>
@@ -60,7 +61,7 @@ export default async function Dashboard({ searchParams }) {
       </div>
       <div className="pad"><Msg sp={sp} /></div>
       <div className="pad dash">
-        <CalendarGrid days={days} items={items} view={view} back={back} />
+        <CalendarGrid days={days} items={items} lines={lines} view={view} back={back} />
         <aside className="dash-rail">
           <section className="box" id="timeoff">
             <h2 style={{ fontSize: 16 }}>Time off</h2>

@@ -20,6 +20,16 @@ Two weeks by default (Month one tap away). Rule: every date has one owner record
   `PROJECTS_FEED_SECRET`. It shows striped until Dustin or Jack approves or denies it on the dashboard. New requests email
   `INTAKE_EMAILS` (not on preview builds).
 - Phone calendar: a read-only .ics address on the dashboard (Phone calendar), keyed off `SESSION_SECRET`.
+- Job timelines: each active job runs through the calendar as a line (from its schedule; deposit → deadline, striped,
+  until it has one). Toggle all or per job above the grid (remembered per browser).
+
+## Project schedule (Gantt, on the project card)
+- Built from the job questions by **Schedule rules** (`/projects/rules`): when an answer is X, add task Y, N work days,
+  placed at the start / after a task / after a phase / right before a task. Windows split the proposal timeline
+  (4 to 6 weeks = 2 weeks drawings/PM + 4 weeks fabrication); the "fills fabrication" task stretches to fit.
+- Until a job has tasks the card shows the suggested plan; **Use this plan** saves it. Drag bars to move, drag edges to
+  change dates; later tasks move with it. Every change is written to the shop log. Shop events with "closed" in the
+  name are skipped as work days.
 - Proposal generator: **Ft-in → in** in the file gallery converts architectural dimensions to whole inches.
 
 ## Quick log (log.arcana.work, or app.arcana.work/log)

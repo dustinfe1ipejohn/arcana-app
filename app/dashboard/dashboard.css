@@ -11,21 +11,39 @@ a.chip { text-decoration: none; }
 .dash-rail .box { padding: 16px; gap: 10px; }
 @media (max-width: 1000px) { .dash { grid-template-columns: 1fr; } .dash-rail { position: static; } }
 
-.cal-head, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cal-head, .cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .cal-head div { font: 400 11px/1 'DM Sans', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--mute); padding: 0 8px 8px; }
-.cal-grid { border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
-.cal-day { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 6px; min-height: 190px; display: flex; flex-direction: column; gap: 6px; min-width: 0; transition: background .1s; }
-.cal.month .cal-day { min-height: 118px; }
+.cal-weeks { border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.cal-week { row-gap: 3px; }
+.cal-day { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; transition: background .1s; }
 .cal-day.wknd { background: #FBFAF8; }
 .cal-day.past { background: #F7F6F4; }
-.cal-day.past .cal-items { opacity: .55; }
-.cal-day.out .cal-dn { color: #B9B6B1; }
 .cal-day.today { box-shadow: inset 0 0 0 2px var(--ink); }
-.cal-day.today .cal-dn { font-weight: 500; }
 .cal-day.over { background: #EEF3FF; box-shadow: inset 0 0 0 2px #3D6FD8; }
-.cal-dn { font-size: 13px; color: var(--ink2); padding: 0 2px; }
+.cal-dn { font-size: 13px; color: var(--ink2); padding: 6px 8px 0; position: relative; pointer-events: none; }
+.cal-dn.out { color: #B9B6B1; }
+.cal-dn.today { font-weight: 500; }
 .cal-wd { display: none; }
-.cal-items { display: flex; flex-direction: column; gap: 4px; }
+.cal-items { display: flex; flex-direction: column; gap: 4px; padding: 4px 6px 8px; min-height: 150px; min-width: 0; position: relative; }
+.cal.month .cal-items { min-height: 84px; }
+.cal-items.past > * { opacity: .55; }
+
+/* Job throughlines */
+.cal-lt { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+.cal-lt-all { border: 1px solid var(--ink); background: #fff; padding: 6px 10px; font-size: 12.5px; cursor: pointer; border-radius: 2px; }
+.cal-lt-all.on { background: var(--ink); color: #fff; }
+.cal-lt-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line2); background: #fff; padding: 5px 9px; font-size: 12.5px; cursor: pointer; border-radius: 99px; color: var(--mute); }
+.cal-lt-chip i { width: 10px; height: 10px; border-radius: 50%; opacity: .35; }
+.cal-lt-chip.on { color: var(--ink); border-color: var(--ink2); }
+.cal-lt-chip.on i { opacity: 1; }
+.cal-line { position: relative; z-index: 1; display: block; height: 20px; line-height: 20px; margin: 0 -1px; padding: 0 8px; font-size: 11.5px; color: #fff; background: var(--lc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
+.cal-line b { font-weight: 500; margin-right: 4px; }
+.cal-line:hover { color: #fff; filter: brightness(1.08); }
+.cal-line.first { margin-left: 4px; border-radius: 10px 0 0 10px; }
+.cal-line.last { margin-right: 4px; border-radius: 0 10px 10px 0; }
+.cal-line.first.last { border-radius: 10px; }
+.cal-line.unplanned { background: repeating-linear-gradient(135deg, var(--lc) 0 6px, color-mix(in srgb, var(--lc) 70%, #fff) 6px 12px); }
+.cal-line.late { box-shadow: inset -6px 0 0 #C8321E; }
 
 .ci { display: flex; flex-direction: column; gap: 1px; text-align: left; font: 400 12px/1.25 'DM Sans', sans-serif; padding: 4px 6px; border-radius: 2px; border: 0; border-left: 3px solid; text-decoration: none; color: var(--ink); cursor: pointer; background: var(--wash2); min-width: 0; width: 100%; }
 .ci:hover { filter: brightness(.96); color: var(--ink); }
@@ -49,11 +67,8 @@ a.chip { text-decoration: none; }
 .off-act { display: flex; gap: 6px; }
 .off-act .btn { min-height: 34px; font-size: 13px; padding: 0 12px; }
 
-/* Phones: one day per row, weekday shown on the day */
+/* Phones: scroll the calendar sideways */
 @media (max-width: 760px) {
-  .cal-head { display: none; }
-  .cal-grid { grid-template-columns: 1fr; }
-  .cal-day, .cal.month .cal-day { min-height: 0; }
-  .cal-day.out { display: none; }
-  .cal-wd { display: inline; }
+  .cal { overflow-x: auto; }
+  .cal-head, .cal-weeks, .cal-lt { min-width: 720px; }
 }

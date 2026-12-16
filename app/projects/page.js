@@ -5,6 +5,10 @@ import { money } from '../../lib/proposalModel.js';
 import Nav from '../Nav.js';
 import Msg from '../Msg.js';
 import QuestionsRO from './QuestionsRO.js';
+import ProjectGantt from './ProjectGantt.js';
+import { schedule } from '../../lib/gantt.js';
+import { query } from '../../lib/db.js';
+import './gantt.css';
 import '../leads/[ref]/proposal/gen.css';
 
 export const dynamic = 'force-dynamic';
@@ -49,6 +53,10 @@ export default async function Projects({ searchParams }) {
   const { rows, paid } = await projectBoard();
   const today = new Date();
   const sel = /^\d+$/.test(sp.sel || '') ? await getProject(Number(sp.sel)) : null;
+  const sched = sel ? await schedule(sel.id) : null;
+  // The phone log (quick log on log.arcana.work and the Log page) for this job, newest first.
+  const notes = sel ? (await query(`select id, at, who, source, status, body, tags, to_char(due_date, 'YYYY-MM-DD') as due from log_notes where thread_kind = 'project' and thread_id = $1 order by at desc limit 60`, [sel.id])).rows : [];
+  const wide = sp.wide === '1';
   const list = rows.map((p) => ({ ...p, b: badges(p, today) }))
     .sort((x, y) => Number(x.stage === 'done') - Number(y.stage === 'done') || Number(x.hold) - Number(y.hold)
       || (RANK[x.b[0]?.level] ?? 9) - (RANK[y.b[0]?.level] ?? 9) || String(x.deadline || '9').localeCompare(String(y.deadline || '9')));
@@ -90,14 +98,14 @@ export default async function Projects({ searchParams }) {
       {(sel || sp.new) && (
         <>
           <a href="/projects" className="pb-scrim" aria-label="Close" />
-          <aside className="side pb-pane">{sel ? <Pane p={sel} /> : <NewProject />}</aside>
+          <aside className={`side pb-pane${wide && sel ? ' wide' : ''}`}>{sel ? <Pane p={sel} sched={sched} notes={notes} wide={wide} /> : <NewProject />}</aside>
         </>
       )}
     </>
   );
 }
 
-function Pane({ p }) {
+function Pane({ p, sched, notes, wide }) {
   const pr = p.proposal;
   const hidden = (op) => <><input type="hidden" name="id" value={p.id} /><input type="hidden" name="op" value={op} /></>;
   return (
@@ -141,8 +149,29 @@ function Pane({ p }) {
         <button className="btn tight">{p.hold ? 'Take off hold' : 'Put on hold'}</button>
       </form>
 
+      <section className="box" style={{ gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
+          <h2 style={{ fontSize: 16 }}>Schedule</h2>
+          <a href={`/projects?sel=${p.id}${wide ? '' : '&wide=1'}`} className="sub" style={{ fontSize: 13 }}>{wide ? 'Half screen' : 'Full width ↔'}</a>
+        </div>
+        <ProjectGantt key={p.id} initial={sched} />
+      </section>
+
       <div className="pb-grid">
         <div className="stack" style={{ gap: 16, minWidth: 0 }}>
+          <section className="box">
+            <h2 style={{ fontSize: 16 }}>From the phone log</h2>
+            <div className="sub" style={{ fontSize: 12 }}>Notes recorded on this job in the quick log (Action Button) and the Log page.</div>
+            {notes.length === 0 && <div className="sub" style={{ fontSize: 13 }}>Nothing logged on this job yet.</div>}
+            <div style={{ display: 'grid', gap: 8, fontSize: 13.5 }}>
+              {notes.map((n) => (
+                <div key={n.id} style={{ borderTop: '1px solid var(--line)', paddingTop: 6 }}>
+                  <span className="sub" style={{ fontSize: 11.5 }}>{when(n.at)} · {n.who}{n.source === 'voice' ? ' · voice' : ''}{n.due ? ` · for ${dday(n.due)}` : ''}{n.tags?.length ? ` · ${n.tags.join(', ')}` : ''}</span>
+                  <div style={{ whiteSpace: 'pre-wrap' }}>{n.status === 'ready' ? n.body : n.status === 'pending' ? 'Voice note, transcribing…' : 'Voice note (transcript failed)'}</div>
+                </div>
+              ))}
+            </div>
+          </section>
           <section className="box">
             <h2 style={{ fontSize: 16 }}>Shop log</h2>
             <div className="sub" style={{ fontSize: 12 }}>Log each step as it happens: material ordered, sent to powdercoat, client approved, delivered.</div>
@@ -157,6 +186,13 @@ function Pane({ p }) {
         </div>
 
         <div className="stack" style={{ gap: 16, minWidth: 0 }}>
+          {pr && (
+            <section className="box">
+              <h2 style={{ fontSize: 16 }}>Job questions</h2>
+              <div className="sub" style={{ fontSize: 12 }}>Answered at the proposal stage. These drive the schedule rules.</div>
+              <QuestionsRO k={pr.checks} />
+            </section>
+          )}
           <section className="box">
             <h2 style={{ fontSize: 16 }}>Job</h2>
             <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '6px 12px', fontSize: 14 }}>
@@ -212,10 +248,6 @@ function Pane({ p }) {
                   <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--line)', paddingTop: 8, fontSize: 13.5 }}><span>Total{pr.v.tax ? ' incl. tax' : ''}</span><b style={{ fontWeight: 500 }}>{money(pr.v.total)}</b></div>
                   <div className="sub" style={{ fontSize: 12.5 }}>{pr.v.payments.map((x) => `${x.label} ${money(x.amount)}`).join(' · ')}</div>
                 </div>
-              </section>
-              <section className="box">
-                <h2 style={{ fontSize: 16 }}>Job questions</h2>
-                <QuestionsRO k={pr.checks} />
               </section>
               {(pr.hours.length > 0 || pr.internalNotes) && (
                 <section className="box">

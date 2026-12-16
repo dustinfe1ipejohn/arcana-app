@@ -1,0 +1,52 @@
+/* Project schedule (Gantt) on the project card */
+.pb-pane.wide { width: calc(100vw - 32px); }
+.gt-wrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.gt-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gt-late { color: #C8321E; font-weight: 500; }
+.gt-suggest { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; background: #FFF6E3; border: 1px dashed #D9A441; font-size: 13.5px; }
+.gt { overflow-x: auto; border: 1px solid var(--line); background: #fff; }
+.gt-grid { display: grid; position: relative; grid-auto-rows: 34px; grid-template-rows: 40px; }
+.gt-corner { position: sticky; left: 0; z-index: 3; background: #fff; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); font: 400 11px/1 'DM Sans', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--mute); display: flex; align-items: flex-end; padding: 0 10px 8px; }
+.gt-days { position: relative; border-bottom: 1px solid var(--line); }
+.gt-dh { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 6px; font-size: 11px; color: var(--mute); }
+.gt-dh.wk { background: #F6F5F2; }
+.gt-dh.now { color: #3D6FD8; font-weight: 500; }
+.gt-mon { position: absolute; top: 5px; left: 3px; white-space: nowrap; font-size: 11px; color: var(--ink2); border-left: 1px solid var(--line2); padding-left: 4px; }
+.gt-l { position: sticky; left: 0; z-index: 2; background: #fff; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 6px; padding: 0 6px 0 8px; min-width: 0; }
+.gt-l.done .gt-ti, .gt-l.done .gt-tt { text-decoration: line-through; color: var(--mute); }
+.gt-l.ghost { color: var(--ink2); }
+.gt-ti { flex: 1; min-width: 0; border: 1px solid transparent; background: transparent; font: inherit; font-size: 13px; padding: 3px 4px; border-radius: 2px; }
+.gt-ti:hover, .gt-ti:focus { border-color: var(--line2); background: #fff; }
+.gt-tt { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; }
+.gt-ph { width: 16px; height: 16px; padding: 0; border: 0; border-radius: 3px; color: transparent; cursor: pointer; appearance: none; -webkit-appearance: none; flex: none; }
+.gt-ph option { color: var(--ink); background: #fff; }
+.gt-x { background: none; border: 0; color: var(--mute); font-size: 16px; cursor: pointer; padding: 0 2px; }
+.gt-row { position: relative; border-bottom: 1px solid var(--line); }
+.gt-wkbg { position: absolute; top: 0; bottom: 0; background: #F6F5F2; }
+.gt-bar { position: absolute; top: 5px; height: 24px; border-radius: 3px; display: flex; align-items: center; cursor: grab; touch-action: none; user-select: none; color: #fff; z-index: 1; overflow: visible; }
+.gt-bar.dragging { cursor: grabbing; box-shadow: 0 4px 12px rgba(0,0,0,.25); z-index: 4; }
+.gt-bar.done { opacity: .45; }
+.gt-bar.ghost { opacity: .5; cursor: default; background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.35) 0 5px, transparent 5px 10px); }
+.gt-bt { font-size: 11.5px; padding: 0 8px; white-space: nowrap; pointer-events: none; text-shadow: 0 1px 1px rgba(0,0,0,.2); }
+.gt-h { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }
+.gt-h.l { left: -2px; } .gt-h.r { right: -2px; }
+.gt-h:hover { background: rgba(255,255,255,.4); }
+.gt-lines { position: absolute; top: 0; bottom: 0; pointer-events: none; z-index: 1; }
+.gt-line { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid #3D6FD8; }
+.gt-line.target { border-left: 2px dashed #8A857F; }
+.gt-line.dl { border-left: 2px solid #C8321E; }
+.gt-key { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--mute); }
+.gt-line-k { display: inline-block; width: 14px; height: 0; border-top: 2px solid #3D6FD8; vertical-align: middle; margin-right: 4px; }
+.gt-line-k.target { border-top-style: dashed; border-top-color: #8A857F; }
+.gt-line-k.dl { border-top-color: #C8321E; }
+/* Phase colors (also used on the dashboard throughlines) */
+.ph-pm { background: #6B6560; } .ph-design { background: #3D6FD8; } .ph-approval { background: #6A5ACD; } .ph-material { background: #0F7C72; }
+.ph-fab { background: #231F20; } .ph-finish { background: #B7791F; } .ph-exit { background: #C8321E; } .ph-admin { background: #8A857F; }
+/* Schedule rules page */
+.rw-grid { display: grid; grid-template-columns: 160px 160px 160px; gap: 8px 12px; align-items: center; }
+.rr-head, .rr { display: grid; grid-template-columns: 30px minmax(240px, 1.4fr) minmax(180px, 1fr) 150px 90px minmax(260px, 1.3fr) 70px; gap: 8px; align-items: center; }
+.rr-head span { font: 400 11px/1 'DM Sans', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
+.rr { padding: 6px 0; border-top: 1px solid var(--line); }
+.rr .fi { min-height: 34px; padding: 4px 8px; font-size: 13px; }
+.rr.off { opacity: .45; }
+.gt-bar.out .gt-bt { position: absolute; left: 100%; color: var(--ink); text-shadow: none; padding-left: 6px; }
