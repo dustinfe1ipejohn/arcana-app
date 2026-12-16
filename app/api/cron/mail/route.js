@@ -1,6 +1,7 @@
 import { currentUser } from '../../../../lib/auth.js';
 import { checkMail } from '../../../../lib/mailin.js';
 import { checkDeposits } from '../../../../lib/deposits.js';
+import { retryLog } from '../../../../lib/log.js';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -11,7 +12,9 @@ export async function GET(req) {
   if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) return new Response('Unauthorized', { status: 401 });
   // Deposits are checked even if the mail check fails, and the other way round.
   const deposits = await checkDeposits().catch((e) => { console.error('deposits', e); return { error: e.message }; });
-  try { return Response.json({ ...(await checkMail()), deposits }); } catch (e) { console.error(e); return Response.json({ error: e.message, deposits }, { status: 500 }); }
+  // Quick-log voice notes still waiting for a transcript or for Dropbox.
+  const log = await retryLog({ deadline: Date.now() + 15000 }).catch((e) => { console.error('log', e); return { error: e.message }; });
+  try { return Response.json({ ...(await checkMail()), deposits, log }); } catch (e) { console.error(e); return Response.json({ error: e.message, deposits, log }, { status: 500 }); }
 }
 
 // POST: Settings → Check now.

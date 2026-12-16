@@ -1,0 +1,120 @@
+/* Quick log. Dark, phone-first; .arcade is the default look (pixel titles, scanlines). Everything is scoped to .ql. */
+html:has(.ql), html:has(.ql) body { background: #000; }
+.ql { --bg: #000; --card: #161616; --ink: #f3f3f1; --mute: #a3a29e; --line: #2e2e2e; --acc: #ff5a1f; --y: #ffd400;
+  min-height: 100dvh; background: var(--bg); color: var(--ink); font: 16px/1.5 Inter, system-ui, sans-serif; overflow-x: clip;
+  -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
+.ql * { box-sizing: border-box; min-width: 0; }
+.ql button, .ql input, .ql textarea { font: inherit; color: inherit; }
+.ql main { max-width: 640px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 14px calc(40px + env(safe-area-inset-bottom)); }
+.ql header.top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ql h1 { font: 800 30px/1.05 Archivo, sans-serif; margin: 0; }
+.ql .hint { color: var(--mute); font-size: 14px; margin: 8px 0 14px; }
+.ql .list { display: flex; flex-direction: column; gap: 10px; }
+.ql .p { position: relative; border: 0; border-radius: 18px; min-height: 92px; padding: 16px 18px; text-align: left; color: #fff; cursor: pointer;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; display: flex; flex-direction: column; justify-content: center; gap: 2px; transition: transform .12s; width: 100%; }
+.ql .p .t { font: 800 22px/1.15 Archivo, sans-serif; }
+.ql .p .cl { font-size: 15px; opacity: .95; }
+.ql .p .code { font-size: 13px; opacity: .8; letter-spacing: .02em; }
+.ql .p .ct { position: absolute; top: 12px; right: 14px; font-size: 13px; background: rgba(0,0,0,.28); border-radius: 99px; padding: 1px 9px; }
+.ql .p.live { transform: scale(.97); outline: 4px solid var(--ink); outline-offset: 2px; animation: ql-hit .18s steps(2) infinite; }
+.ql .p:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+@keyframes ql-hit { 50% { filter: brightness(1.45); } }
+@keyframes ql-blink { 50% { opacity: .35; } }
+.ql .add { border: 2px dashed var(--line); background: none; color: var(--mute); border-radius: 18px; min-height: 56px; font: 600 15px Inter, sans-serif; cursor: pointer; width: 100%; }
+.ql .empty { color: var(--mute); font-size: 14px; padding: 8px 2px; }
+.ql .btn { min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: 600 16px Inter, sans-serif; cursor: pointer; padding: 0 16px; }
+.ql .btn.go { background: var(--acc); color: #fff; border: 0; }
+.ql .btn.sm { min-height: 40px; font-size: 14px; padding: 0 12px; white-space: nowrap; }
+.ql .btn:disabled { opacity: .5; }
+.ql .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px; margin-top: 12px; }
+.ql .seg button { min-height: 44px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: 600 14px Inter, sans-serif; cursor: pointer; padding: 0 4px; }
+.ql .seg button small { opacity: .7; font-weight: 400; margin-left: 4px; }
+.ql #bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--acc); color: #fff; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); font-weight: 600; z-index: 5; }
+.ql #bar small { display: block; font-weight: 400; opacity: .9; }
+.ql .toast { position: fixed; left: 12px; right: 12px; top: calc(10px + env(safe-area-inset-top)); z-index: 9; background: #fff; color: #000; border-radius: 12px; padding: 12px 14px; font-size: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
+.ql .out { position: fixed; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 4; background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 6px 12px; font-size: 13px; color: var(--mute); }
+.ql .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; z-index: 6; }
+.ql .sheet.full { align-items: stretch; background: var(--bg); }
+.ql .pane { background: var(--card); width: 100%; max-width: 640px; margin: 0 auto; border-radius: 20px 20px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); max-height: 100dvh; overflow-y: auto; }
+.ql .full .pane { background: var(--bg); border-radius: 0; padding-top: calc(20px + env(safe-area-inset-top)); }
+.ql .pane h3 { font: 800 24px/1.1 Archivo, sans-serif; margin: 0 0 4px; }
+.ql .pane header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ql textarea, .ql input { width: 100%; font: 16px Inter, sans-serif; border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--bg); color: var(--ink); }
+.ql textarea { min-height: 120px; resize: vertical; }
+.ql .row { display: flex; gap: 10px; margin-top: 14px; }
+.ql .row .btn { flex: 1; }
+.ql .quote { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--acc); border-radius: 12px; padding: 12px 14px; margin: 12px 0 16px; white-space: pre-wrap; }
+.ql .quote.wait { color: var(--mute); font-style: italic; }
+.ql .lbl { font: 700 14px Archivo, sans-serif; color: var(--mute); margin: 14px 0 6px; }
+.ql .tags { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ql .tg { min-height: 64px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); color: var(--ink); font: 700 17px Archivo, sans-serif; cursor: pointer; text-align: left; padding: 0 16px; }
+.ql .tg.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.ql .tg small { display: block; font: 500 12px Inter, sans-serif; opacity: .7; }
+.ql .meta { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--mute); flex-wrap: wrap; }
+.ql .meta b { color: var(--ink); font-weight: 600; }
+.ql .meta .x { margin-left: auto; border: 0; background: none; color: var(--mute); font-size: 13px; cursor: pointer; min-height: 32px; }
+.ql .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.ql .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin: 12px 0; }
+.ql .chip { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 99px; padding: 0 14px; min-height: 38px; font: 500 14px Inter, sans-serif; cursor: pointer; }
+.ql .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.ql .feed { list-style: none; margin: 0; padding: 0; }
+.ql .feed li { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; }
+.ql .feed p { margin: 4px 0 6px; white-space: pre-wrap; }
+.ql .pill { display: inline-block; font-size: 12px; border: 1px solid var(--line); border-radius: 99px; padding: 0 9px; margin: 0 4px 4px 0; color: var(--mute); background: none; cursor: pointer; min-height: 26px; }
+.ql .pill.v { border-color: var(--acc); color: var(--acc); }
+.ql .err { color: var(--acc); font-size: 14px; margin: 6px 0 0; }
+.ql .note { font-size: 13px; color: var(--mute); margin-top: 22px; }
+/* date question */
+.ql .dask { border: 2px solid var(--acc); border-radius: 14px; padding: 12px; margin: 0 0 6px; }
+.ql .dask p { margin: 0 0 4px; }
+.ql .dq { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.ql .dq .btn { min-height: 72px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; font-size: 18px; }
+.ql .dq .btn small { font: 400 13px Inter, sans-serif; opacity: .75; text-transform: none; }
+.ql .dline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ql .dline b { font: 700 18px Archivo, sans-serif; }
+.ql .dline span { color: var(--mute); font-size: 14px; }
+.ql input[type=date] { max-width: 220px; margin-top: 8px; }
+/* week report */
+.ql .wk { border: 1px solid var(--line); background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+.ql .wk .lbl { margin: 10px 0 2px; }
+.ql .wk p { margin: 2px 0; }
+.ql .wk ul { margin: 2px 0; padding-left: 18px; }
+.ql .wd { color: var(--mute); font-size: 12px; }
+.ql .wk summary { cursor: pointer; color: var(--mute); font-size: 13px; margin-top: 10px; min-height: 32px; }
+
+/* ---------- Arcade look ---------- */
+.ql.arcade { --bg: #0b0524; --card: #160b3a; --line: #4a3a9a; --acc: #ff2e63; background: radial-gradient(120% 60% at 50% 0, #2a0f5c 0, #0b0524 60%) fixed; }
+.ql.arcade::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 9; background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px); }
+.arcade h1 { font: 400 17px/1.3 'Press Start 2P', monospace; text-transform: uppercase; color: var(--y); text-shadow: 3px 3px 0 var(--acc), 6px 6px 0 #000; }
+.arcade .hint { font: 400 9px/1.7 'Press Start 2P', monospace; text-transform: uppercase; color: #7ff; }
+.arcade .btn { border-radius: 0; border: 3px solid #fff; font: 400 10px 'Press Start 2P', monospace; text-transform: uppercase; box-shadow: 4px 4px 0 #000; }
+.arcade .btn.sm { font-size: 8px; padding: 0 9px; min-height: 38px; }
+.arcade .btn.go { background: var(--y); color: #000; border-color: #fff; }
+.arcade .seg { border-radius: 0; border: 3px solid #fff; background: #000; box-shadow: 4px 4px 0 var(--acc); }
+.arcade .seg button { border-radius: 0; font: 400 8px/1.5 'Press Start 2P', monospace; text-transform: uppercase; }
+.arcade .p { border-radius: 0; border: 4px solid #fff; box-shadow: 6px 6px 0 #000, inset 0 -8px 0 rgba(0,0,0,.25); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%); }
+.arcade .p .t { font: 400 16px/1.4 'Press Start 2P', monospace; text-transform: uppercase; text-shadow: 3px 3px 0 #000; margin-bottom: 4px; }
+.arcade .p .cl, .arcade .p .code { text-shadow: 2px 2px 0 rgba(0,0,0,.6); }
+.arcade .p .ct { border-radius: 0; background: #000; color: var(--y); font: 400 10px/1.8 'Press Start 2P', monospace; padding: 0 7px; }
+.arcade .p.live { outline: 4px solid var(--y); outline-offset: 0; }
+.arcade .add, .arcade .chip, .arcade .feed li, .arcade .quote, .arcade textarea, .arcade input, .arcade .wk, .arcade .tg, .arcade .pane { border-radius: 0; }
+.arcade #bar { font: 400 11px/1.8 'Press Start 2P', monospace; text-transform: uppercase; border-top: 4px solid #fff; }
+.arcade #bar small { font: 12px Inter, sans-serif; text-transform: none; }
+.arcade .pane { border: 4px solid #fff; }
+.arcade .full .pane { border: 0; }
+.arcade .pane h3 { font: 400 16px/1.4 'Press Start 2P', monospace; text-transform: uppercase; color: var(--y); text-shadow: 3px 3px 0 var(--acc); }
+.arcade .tg { border-width: 3px; font: italic 800 17px Archivo, sans-serif; text-transform: uppercase; }
+.arcade .tg.on, .arcade .chip.on { background: var(--y); color: #000; border-color: #fff; }
+.arcade .dask { border-radius: 0; border-width: 3px; }
+.arcade .dq .btn { font: 400 11px/1.7 'Press Start 2P', monospace; }
+.arcade .dline b { font: 400 12px 'Press Start 2P', monospace; color: var(--y); }
+@media (prefers-reduced-motion: reduce) { .ql * { animation: none !important; transition: none !important; } }
+@media print {
+  .ql { background: #fff !important; color: #000; }
+  .ql main, .ql .out, .ql #bar, .ql .sheet:not(.print) { display: none !important; }
+  .ql .sheet.print { position: static; display: block; background: #fff; }
+  .ql .sheet.print * { color: #000 !important; background: none !important; text-shadow: none !important; box-shadow: none !important; }
+  .ql .sheet.print header button { display: none; }
+  .ql.arcade::after { display: none; }
+  .ql .wk { break-inside: avoid; border: 1px solid #999 !important; }
+}

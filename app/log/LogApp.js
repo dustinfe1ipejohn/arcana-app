@@ -1,0 +1,528 @@
+'use client';
+// Quick log on the phone. Tap a thread to type a note, hold it to talk: a chirp, talk, let go, a chirp.
+// Every note goes through a small outbox kept in the phone (IndexedDB), so nothing is lost without signal;
+// it is sent as soon as it can be, and the tag screen fills in when the transcript comes back.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+const TABS = [
+  { k: 'project', n: 'Projects', fam: [150, 58] },
+  { k: 'inquiry', n: 'Proposals', fam: [32, 85] },
+  { k: 'shop', n: 'Shop & admin', fam: [205, 55] },
+];
+const HOLD_MS = 400;
+const MAX_MS = 60000;
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const newCid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+const day = (s) => new Date(s + 'T12:00:00');
+const fDay = (s) => day(s).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+const rel = (s) => { const n = Math.round((day(s) - day(new Date().toLocaleDateString('en-CA'))) / 864e5); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n > 0 ? `in ${n} days` : `${-n} days ago`; };
+const fWhen = (t) => new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+const fmt = (ms) => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+// ---------- Outbox (IndexedDB) ----------
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('arcana-log', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('out', { keyPath: 'cid' });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function outbox(mode, fn) {
+  const db = await idb();
+  return new Promise((res, rej) => {
+    const t = db.transaction('out', mode); const s = t.objectStore('out'); let out;
+    Promise.resolve(fn(s)).then((v) => { out = v; });
+    t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
+  });
+}
+const outPut = (item) => outbox('readwrite', (s) => { s.put(item); });
+const outDel = (cid) => outbox('readwrite', (s) => { s.delete(cid); });
+const outAll = () => outbox('readonly', (s) => new Promise((r) => { const q = s.getAll(); q.onsuccess = () => r(q.result || []); }));
+
+// ---------- Sounds ----------
+let ac = null;
+const unlock = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch {} };
+function chirp(up, arcade) {
+  try {
+    unlock();
+    const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+    o.type = arcade ? 'square' : 'sine';
+    o.frequency.setValueAtTime(up ? 880 : 1320, t); o.frequency.exponentialRampToValueAtTime(up ? 1320 : 660, t + 0.09);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(arcade ? 0.12 : 0.3, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.14);
+  } catch {}
+}
+const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
+
+export default function LogApp({ who }) {
+  const [data, setData] = useState(null);
+  const [loadErr, setLoadErr] = useState('');
+  const [cat, setCat] = useState('project');
+  const [arcade, setArcade] = useState(true);
+  const [sheet, setSheet] = useState(null);          // { type: 'type'|'tag'|'log'|'week'|'add', ... }
+  const [live, setLive] = useState(null);            // the thread being recorded
+  const [elapsed, setElapsed] = useState(0);
+  const [toast, setToast] = useState('');
+  const [waiting, setWaiting] = useState(0);         // notes still in the outbox
+  const tagRef = useRef(null);                       // the note on the tag screen (kept in sync with sheet)
+
+  useEffect(() => { setCat(lsGet('qlog.cat', 'project')); setArcade(lsGet('qlog.arcade', true)); }, []);
+  const say = useCallback((m) => { setToast(m); clearTimeout(say.t); say.t = setTimeout(() => setToast(''), 4500); }, []);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch('/api/log', { cache: 'no-store' });
+      if (r.status === 401) { location.href = '/login?next=/log'; return; }
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Could not load');
+      setData(j); setLoadErr('');
+    } catch (e) { setLoadErr(navigator.onLine ? 'Could not load the threads. Pull down to try again.' : 'No signal. Notes you make are kept on this phone.'); }
+  }, []);
+
+  // Put a finished note from the server into the local list.
+  const merge = useCallback((note) => {
+    setData((d) => d && { ...d, notes: [note, ...d.notes.filter((n) => n.id !== note.id && n.cid !== note.cid)] });
+    const cur = tagRef.current;
+    if (cur && (cur.cid === note.cid || cur.id === note.id)) {
+      const next = { ...note, touched: cur.touched, tags: cur.touched ? cur.tags : note.tags };
+      tagRef.current = next;
+      setSheet((s) => (s?.type === 'tag' ? { ...s, note: next } : s));
+      if (cur.touched && note.id) post({ op: 'update', id: note.id, tags: cur.tags }).then((j) => j.note && merge(j.note));
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- Sending ----------
+  const flushing = useRef(false);
+  const flush = useCallback(async () => {
+    if (flushing.current) return;
+    flushing.current = true;
+    try {
+      const items = (await outAll()).sort((a, b) => a.at.localeCompare(b.at));
+      for (const it of items) {
+        let r, j;
+        try {
+          if (it.type === 'voice') {
+            const fd = new FormData();
+            fd.append('audio', it.blob, 'note'); fd.append('kind', it.kind); fd.append('id', String(it.id)); fd.append('cid', it.cid);
+            fd.append('at', it.at); fd.append('ms', String(it.ms || ''));
+            if (it.tags) fd.append('tags', JSON.stringify(it.tags));
+            r = await fetch('/api/log/voice', { method: 'POST', body: fd });
+          } else {
+            r = await fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'note', kind: it.kind, id: it.id, cid: it.cid, at: it.at, text: it.text, tags: it.tags }) });
+          }
+          j = await r.json().catch(() => ({}));
+        } catch { break; } // no signal: try again later
+        if (r.status === 401) { say('Signed out. Reload to sign in; your notes are kept on this phone.'); break; }
+        if (r.ok && j.note) { await outDel(it.cid); merge(j.note); }
+        else if (r.status === 400) { await outDel(it.cid); say(j.error || 'A note could not be saved.'); }
+        else break; // server trouble: keep it and try later
+      }
+    } finally {
+      flushing.current = false;
+      setWaiting((await outAll().catch(() => [])).length);
+    }
+  }, [merge, say]);
+
+  useEffect(() => {
+    load(); flush();
+    const on = () => { flush(); load(); };
+    window.addEventListener('online', on);
+    const t = setInterval(flush, 30000);
+    const vis = () => { if (document.visibilityState === 'visible') { load(); flush(); } };
+    document.addEventListener('visibilitychange', vis);
+    return () => { window.removeEventListener('online', on); clearInterval(t); document.removeEventListener('visibilitychange', vis); };
+  }, [load, flush]);
+
+  async function post(body) {
+    try {
+      const r = await fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { say(j.error || 'That did not save.'); return {}; }
+      return j;
+    } catch { say('No signal. Try again in a moment.'); return {}; }
+  }
+
+  async function queue(item, thread) {
+    await outPut(item);
+    setWaiting((w) => w + 1);
+    const note = { cid: item.cid, kind: item.kind, tid: item.id, source: item.type, status: 'sending', body: item.text || null, tags: [], at: item.at,
+      t_name: thread.name, t_code: thread.code };
+    tagRef.current = note;
+    setSheet({ type: 'tag', note });
+    flush();
+  }
+
+  // ---------- Threads per tab ----------
+  const threads = data?.threads || [];
+  const colors = useMemo(() => {
+    const m = new Map();
+    for (const t of TABS) {
+      const list = threads.filter((x) => x.kind === t.k).sort((a, b) => String(a.code).localeCompare(String(b.code)));
+      list.forEach((x, i) => {
+        const l = list.length > 1 ? 20 + 20 * i / (list.length - 1) : 30;
+        m.set(`${x.kind}:${x.id}`, `hsl(${t.fam[0] + ((i % 3) - 1) * 6} ${t.fam[1]}% ${l.toFixed(1)}%)`);
+      });
+    }
+    return m;
+  }, [threads]);
+  const colorOf = (kind, id) => colors.get(`${kind}:${id}`) || '#666';
+  const shown = useMemo(() => {
+    const local = new Map();
+    for (const n of data?.notes || []) { const k = `${n.kind}:${n.tid}`; const t = new Date(n.at).getTime(); if (!local.has(k) || local.get(k) < t) local.set(k, t); }
+    const last = (x) => Math.max(x.last ? new Date(x.last).getTime() : 0, local.get(`${x.kind}:${x.id}`) || 0);
+    return threads.filter((x) => x.kind === cat).map((x, i) => ({ x, i, l: last(x) })).sort((a, b) => b.l - a.l || a.i - b.i).map((o) => o.x);
+  }, [threads, cat, data]);
+  const counts = useMemo(() => Object.fromEntries(TABS.map((t) => [t.k, threads.filter((x) => x.kind === t.k).length])), [threads]);
+
+  // ---------- Hold to talk ----------
+  const rec = useRef({});
+  const getStream = useCallback(() => {
+    const R = rec.current;
+    if (R.stream && R.stream.active) return Promise.resolve(R.stream);
+    if (!R.streamP) {
+      R.streamP = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+        .then((s) => { R.stream = s; R.streamP = null; return s; })
+        .catch((e) => { R.streamP = null; throw e; });
+    }
+    return R.streamP;
+  }, []);
+  const releaseMicLater = () => {
+    const R = rec.current; clearTimeout(R.idle);
+    R.idle = setTimeout(() => { if (!R.mr && R.stream) { R.stream.getTracks().forEach((t) => t.stop()); R.stream = null; } }, 45000);
+  };
+
+  function down(e, thread) {
+    if (e.button && e.button !== 0) return;
+    unlock();
+    const R = rec.current;
+    R.held = false; R.justHeld = false; R.thread = thread;
+    if (navigator.mediaDevices?.getUserMedia) getStream().catch(() => {});
+    clearTimeout(R.hold);
+    R.hold = setTimeout(() => start(thread), HOLD_MS);
+  }
+  async function start(thread) {
+    const R = rec.current;
+    R.held = true; R.t0 = Date.now(); R.chunks = [];
+    chirp(true, arcade); buzz(30);
+    setLive(thread); setElapsed(0);
+    clearInterval(R.tick); R.tick = setInterval(() => { const ms = Date.now() - R.t0; setElapsed(ms); if (ms > MAX_MS) stop(false); }, 250);
+    try {
+      const s = await getStream();
+      if (!R.held) return;
+      const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || '';
+      const mr = new MediaRecorder(s, type ? { mimeType: type } : undefined);
+      mr.ondataavailable = (ev) => { if (ev.data?.size) R.chunks.push(ev.data); };
+      mr.start(250);
+      R.mr = mr;
+    } catch (err) {
+      R.held = false; clearInterval(R.tick); setLive(null);
+      say(err?.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for this site in Settings, or tap the thread to type.' : 'The microphone could not start. Tap the thread to type instead.');
+    }
+  }
+  function stop(cancel) {
+    const R = rec.current;
+    clearTimeout(R.hold);
+    if (!R.held) return;
+    R.held = false; R.justHeld = true; clearInterval(R.tick);
+    const thread = R.thread; const ms = Date.now() - R.t0; const mr = R.mr; R.mr = null;
+    setLive(null);
+    chirp(false, arcade); buzz([20, 40, 20]);
+    releaseMicLater();
+    if (!mr) return;
+    mr.onstop = () => {
+      const blob = new Blob(R.chunks, { type: mr.mimeType || 'audio/mp4' });
+      if (cancel || ms < 700 || !blob.size) { if (!cancel && ms < 700) say('Too short. Hold, talk, then let go.'); return; }
+      queue({ cid: newCid(), type: 'voice', kind: thread.kind, id: thread.id, at: new Date().toISOString(), ms, blob }, thread);
+    };
+    try { mr.stop(); } catch {}
+  }
+  useEffect(() => {
+    const up = () => stop(false), cancel = () => stop(true);
+    window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel);
+    return () => { window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel); };
+  });
+  function tap(thread) {
+    const R = rec.current;
+    if (R.held || R.justHeld) { R.justHeld = false; return; } // a hold just ended; its pointerup already handled it
+    clearTimeout(R.hold);
+    setSheet({ type: 'type', thread, text: '' });
+  }
+
+  // ---------- Tag screen ----------
+  const tagNote = sheet?.type === 'tag' ? sheet.note : null;
+  const setTag = (patch) => { const next = { ...tagRef.current, ...patch }; tagRef.current = next; setSheet((s) => ({ ...s, note: next })); };
+  async function tagDone() {
+    const n = tagRef.current; tagRef.current = null; setSheet(null);
+    if (!n) return;
+    if (n.id) {
+      const body = { op: 'update', id: n.id };
+      if (n.touched) body.tags = n.tags;
+      if (n.datePick !== undefined) body.date = n.datePick;
+      if (body.tags || body.date !== undefined) { const j = await post(body); if (j.note) merge(j.note); }
+    } else if (n.touched) {
+      // Not sent yet: the tags go along with it.
+      const items = await outAll(); const it = items.find((x) => x.cid === n.cid);
+      if (it) await outPut({ ...it, tags: n.tags });
+    }
+  }
+  const tagList = (kind) => (data?.tags || []).filter((t) => (kind === 'shop' ? data.shopTags.includes(t.n) : t.n !== 'Repair'));
+
+  // ---------- Render ----------
+  const tab = TABS.find((t) => t.k === cat);
+  const logCount = (data?.notes || []).length;
+  return (
+    <div className={`ql${arcade ? ' arcade' : ''}`}>
+      <link rel="stylesheet" precedence="default" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,500;0,700;0,800;1,800;1,900&family=Inter:wght@400;500;600&family=Press+Start+2P&display=swap" />
+      <main>
+        <header className="top">
+          <h1>Open threads</h1>
+          <span style={{ display: 'flex', gap: 8 }}>
+            <button className="btn sm" onClick={() => { setArcade(!arcade); lsSet('qlog.arcade', !arcade); }}>{arcade ? 'Normal' : 'Arcade'}</button>
+            <button className="btn sm" onClick={() => setSheet({ type: 'log', filt: '' })}>Log ({logCount})</button>
+          </span>
+        </header>
+        <div className="seg" role="tablist">
+          {TABS.map((t) => {
+            const on = t.k === cat;
+            return (
+              <button key={t.k} role="tab" aria-selected={on} onClick={() => { setCat(t.k); lsSet('qlog.cat', t.k); }}
+                style={on ? { background: `hsl(${t.fam[0]} ${t.fam[1]}% 34%)`, color: '#fff' } : undefined}>
+                {t.n}{counts[t.k] ? <small>{counts[t.k]}</small> : null}
+              </button>
+            );
+          })}
+        </div>
+        <p className="hint">Tap to type. Hold to talk: chirp, talk, let go, chirp.</p>
+        {loadErr && <p className="err">{loadErr}</p>}
+        {!data && !loadErr && <p className="empty">Loading…</p>}
+        <div className="list">
+          {shown.map((x) => (
+            <button key={`${x.kind}:${x.id}`} className={`p${live && live.kind === x.kind && live.id === x.id ? ' live' : ''}`} style={{ background: colorOf(x.kind, x.id) }}
+              onPointerDown={(e) => down(e, x)} onClick={() => tap(x)} onContextMenu={(e) => e.preventDefault()}>
+              {x.n ? <span className="ct">{x.n}</span> : null}
+              <span className="t">{x.name}</span>
+              <span className="cl">{x.client || (x.kind === 'shop' ? 'Arcana' : '')}{x.phone && x.kind === 'inquiry' ? ` · ${x.phone}` : ''}</span>
+              <span className="code">{x.code}</span>
+            </button>
+          ))}
+          {data && cat === 'project' && <p className="empty">{shown.length ? 'Projects come from signed proposals, so there’s no adding here.' : 'No open projects.'}</p>}
+          {data && cat !== 'project' && (
+            <button className="add" onClick={() => setSheet({ type: 'add', kind: cat })}>{cat === 'shop' ? '+ New shop or admin item' : '+ New inquiry'}</button>
+          )}
+        </div>
+        <p className="note">Signed in as {who}. Voice notes are saved to Dropbox and turned into text; each note also shows in that job’s history in the app.</p>
+      </main>
+
+      {live && <div id="bar">Recording · {live.name}<small>{fmt(elapsed)} · let go to save</small></div>}
+      {toast && <div className="toast" role="status" onClick={() => setToast('')}>{toast}</div>}
+      {waiting > 0 && !sheet && <div className="out">{waiting} waiting to send</div>}
+
+      {sheet?.type === 'type' && (
+        <TypeSheet sheet={sheet} onCancel={() => setSheet(null)}
+          onSave={(text) => { const t = sheet.thread; if (!text.trim()) return setSheet(null); queue({ cid: newCid(), type: 'text', kind: t.kind, id: t.id, at: new Date().toISOString(), text }, t); }} />
+      )}
+      {tagNote && (
+        <TagSheet note={tagNote} color={colorOf(tagNote.kind, tagNote.tid)} tags={tagList(tagNote.kind)}
+          onToggle={(n) => setTag({ touched: true, tags: tagNote.tags.includes(n) ? tagNote.tags.filter((x) => x !== n) : [...tagNote.tags, n] })}
+          onDate={(v) => setTag({ datePick: v, due_date: v || null, date_state: v ? 'set' : 'cleared', dateChange: false })}
+          onChange={() => setTag({ dateChange: true })}
+          onDone={tagDone} />
+      )}
+      {sheet?.type === 'log' && (
+        <LogSheet data={data} filt={sheet.filt} colorOf={colorOf} onFilt={(f) => setSheet({ ...sheet, filt: f })} onClose={() => setSheet(null)}
+          onWeek={() => setSheet({ type: 'week' })}
+          onEdit={(n) => { tagRef.current = { ...n }; setSheet({ type: 'tag', note: { ...n } }); }}
+          onDelete={async (n) => { const j = await post({ op: 'delete', id: n.id }); if (j.ok) { setData((d) => ({ ...d, notes: d.notes.filter((x) => x.id !== n.id) })); load(); } }} />
+      )}
+      {sheet?.type === 'week' && <WeekSheet data={data} colorOf={colorOf} onClose={() => setSheet({ type: 'log', filt: '' })} />}
+      {sheet?.type === 'add' && (
+        <AddSheet kind={sheet.kind} post={post} onClose={() => setSheet(null)}
+          onAdded={async (t) => { setSheet(null); await load(); say(`Added ${t.code}.`); }} />
+      )}
+    </div>
+  );
+}
+
+function TypeSheet({ sheet, onCancel, onSave }) {
+  const [text, setText] = useState('');
+  const ref = useRef(null);
+  useEffect(() => { ref.current?.focus(); }, []);
+  return (
+    <div className="sheet" onClick={(e) => e.target === e.currentTarget && onCancel()}>
+      <div className="pane">
+        <h3>{sheet.thread.name}</h3>
+        <p className="hint" style={{ margin: '0 0 10px' }}>{sheet.thread.code}. You can also tap the mic key on the keyboard to dictate.</p>
+        <textarea ref={ref} value={text} onChange={(e) => setText(e.target.value)} placeholder="What happened?" />
+        <div className="row"><button className="btn" onClick={onCancel}>Cancel</button><button className="btn go" onClick={() => onSave(text)}>Next</button></div>
+      </div>
+    </div>
+  );
+}
+
+function DateBlock({ note, onDate, onChange }) {
+  const opts = note.date_options || [];
+  if (note.date_state === 'none' && !note.due_date && !note.dateChange) return null;
+  const opt = (s, i) => (
+    <button key={s} className={`btn${note.due_date === s ? ' go' : ''}`} onClick={() => onDate(s)}>
+      {fDay(s)}<small>{rel(s)}{opts.length > 1 ? (i ? ' · the week after' : ' · this coming one') : ''}</small>
+    </button>
+  );
+  if (note.dateChange) {
+    return (
+      <div>
+        <p className="lbl">Change date</p>
+        {opts.length ? <div className="dq">{opts.map(opt)}</div> : null}
+        <input type="date" defaultValue={note.due_date || opts[0] || ''} onChange={(e) => e.target.value && onDate(e.target.value)} />
+        <div><button className="pill" onClick={() => onDate('')}>No date</button></div>
+      </div>
+    );
+  }
+  if (note.date_state === 'ask' && !note.due_date) {
+    return (
+      <div className="dask">
+        <p className="lbl" style={{ margin: '0 0 2px', color: 'var(--acc)' }}>Which one?</p>
+        <p>You said “{note.date_heard}”.</p>
+        <div className="dq">{opts.map(opt)}</div>
+        <button className="pill" style={{ marginTop: 8 }} onClick={() => onDate('')}>No date</button>{' '}
+        <button className="pill" style={{ marginTop: 8 }} onClick={onChange}>Other date</button>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <p className="lbl">Date</p>
+      <div className="dline">
+        {note.due_date ? <><b>{fDay(note.due_date)}</b><span>{rel(note.due_date)}{note.date_heard ? ` · heard “${note.date_heard}”` : ''}</span></> : <span>No date</span>}
+        <button className="pill" onClick={onChange}>Change</button>
+      </div>
+    </div>
+  );
+}
+
+function TagSheet({ note, color, tags, onToggle, onDate, onChange, onDone }) {
+  const text = note.body
+    ? note.body
+    : note.status === 'sending' ? (note.source === 'voice' ? 'Sending and transcribing…' : 'Sending…')
+    : note.status === 'pending' ? `Saved. Waiting for the transcript${note.error ? ` (${note.error})` : ''}; it will fill in on its own.` : '';
+  return (
+    <div className="sheet full">
+      <div className="pane">
+        <h3>Tag it</h3>
+        <div className="meta"><span className="dot" style={{ background: color }} /><b>{note.t_name}</b>{note.t_code}</div>
+        <div className={`quote${note.body ? '' : ' wait'}`}>{text}</div>
+        {note.id && <DateBlock note={note} onDate={onDate} onChange={onChange} />}
+        <p className="lbl">Tags</p>
+        <div className="tags">
+          {tags.map((t) => <button key={t.n} className={`tg${note.tags?.includes(t.n) ? ' on' : ''}`} onClick={() => onToggle(t.n)}>{t.n}<small>{t.d}</small></button>)}
+        </div>
+        <div className="row"><button className="btn go" onClick={onDone}>Done</button></div>
+      </div>
+    </div>
+  );
+}
+
+const datePill = (n) => (n.due_date ? <span className="pill v">{fDay(n.due_date)}</span> : n.date_state === 'ask' ? <span className="pill v">Date?</span> : null);
+
+function LogSheet({ data, filt, colorOf, onFilt, onClose, onWeek, onEdit, onDelete }) {
+  const [sure, setSure] = useState(null);
+  const notes = data?.notes || [];
+  const fl = [{ n: 'All', v: '' }, ...TABS.map((t) => ({ n: t.n, v: 'k:' + t.k })), { n: 'Date?', v: 'ask' }, { n: 'Waiting', v: 'wait' },
+    ...(data?.tags || []).map((t) => ({ n: t.n, v: 't:' + t.n }))];
+  const list = notes.filter((n) => !filt || (filt.startsWith('k:') && n.kind === filt.slice(2)) || (filt.startsWith('t:') && n.tags?.includes(filt.slice(2)))
+    || (filt === 'ask' && n.date_state === 'ask' && !n.due_date) || (filt === 'wait' && n.status !== 'ready'));
+  return (
+    <div className="sheet full">
+      <div className="pane">
+        <header><h3>Log</h3><span style={{ display: 'flex', gap: 8 }}><button className="btn sm" onClick={onWeek}>Week report</button><button className="btn sm" onClick={onClose}>Close</button></span></header>
+        <div className="chips">{fl.map((f) => <button key={f.v} className={`chip${filt === f.v ? ' on' : ''}`} onClick={() => onFilt(f.v)}>{f.n}</button>)}</div>
+        <ul className="feed">
+          {list.length ? list.map((n) => (
+            <li key={n.id}>
+              <div className="meta"><span className="dot" style={{ background: colorOf(n.kind, n.tid) }} /><b>{n.t_name}</b>{n.t_code} · {n.who} · {fWhen(n.at)}
+                <button className="x" onClick={() => (sure === n.id ? onDelete(n) : setSure(n.id))}>{sure === n.id ? 'Tap again to delete' : 'Delete'}</button></div>
+              <p>{n.body || (n.status === 'failed' ? `Transcript failed: ${n.error || ''}. The audio is kept.` : 'Waiting for the transcript…')}</p>
+              {datePill(n)}{(n.tags || []).map((g) => <span key={g} className="pill">{g}</span>)}
+              <button className="pill" onClick={() => onEdit(n)}>{n.tags?.length ? 'Edit tags' : '+ Tag'}</button>
+            </li>
+          )) : <li className="empty">Nothing here in the last three weeks.</li>}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function WeekSheet({ data, colorOf, onClose }) {
+  const since = Date.now() - 7 * 864e5;
+  const W = (data?.notes || []).filter((n) => new Date(n.at).getTime() >= since && n.status === 'ready');
+  const groups = [];
+  for (const n of [...W].sort((a, b) => new Date(b.at) - new Date(a.at))) {
+    const k = `${n.kind}:${n.tid}`;
+    let g = groups.find((x) => x.k === k);
+    if (!g) groups.push(g = { k, kind: n.kind, tid: n.tid, name: n.t_name, code: n.t_code, notes: [] });
+    g.notes.push(n);
+  }
+  const quiet = (data?.threads || []).filter((t) => t.kind !== 'shop' && !groups.some((g) => g.k === `${t.kind}:${t.id}`));
+  const li = (N) => <ul>{N.map((n) => <li key={n.id}>{n.body} <span className="wd">{fWhen(n.at)}{n.due_date ? ` · ${fDay(n.due_date)}` : ''}</span></li>)}</ul>;
+  return (
+    <div className="sheet full print">
+      <div className="pane">
+        <header><h3>This week</h3><span style={{ display: 'flex', gap: 8 }}>
+          <button className="btn sm" onClick={() => { document.querySelectorAll('.ql details').forEach((d) => { d.open = true; }); window.print(); }}>Print</button>
+          <button className="btn sm" onClick={onClose}>Close</button></span></header>
+        <p className="hint">Last 7 days, one block per thread: where it left off, dates coming up, to-dos, issues, then every note.</p>
+        {groups.length ? groups.map((g) => {
+          const N = [...g.notes].sort((a, b) => new Date(a.at) - new Date(b.at));
+          const z = N[N.length - 1];
+          const dated = N.filter((n) => n.due_date), td = N.filter((n) => n.tags?.includes('To do')), is = N.filter((n) => n.tags?.includes('Issue'));
+          return (
+            <section className="wk" key={g.k}>
+              <div className="meta"><span className="dot" style={{ background: colorOf(g.kind, g.tid) }} /><b>{g.name}</b>{g.code} · {N.length} note{N.length > 1 ? 's' : ''}</div>
+              <p className="lbl">Left off</p><p>{z.body} <span className="wd">{z.who} · {fWhen(z.at)}</span></p>
+              {dated.length ? <><p className="lbl">Dates</p>{li(dated)}</> : null}
+              {td.length ? <><p className="lbl">To do</p>{li(td)}</> : null}
+              {is.length ? <><p className="lbl">Issues</p>{li(is)}</> : null}
+              <details><summary>{N.length > 1 ? `All ${N.length} notes` : 'The note'}</summary>{li(N)}</details>
+            </section>
+          );
+        }) : <p className="empty">Nothing logged in the last 7 days.</p>}
+        {quiet.length ? <section className="wk"><p className="lbl" style={{ marginTop: 0 }}>No news this week</p><p>{quiet.map((t) => t.name).join(' · ')}</p></section> : null}
+      </div>
+    </div>
+  );
+}
+
+function AddSheet({ kind, post, onClose, onAdded }) {
+  const [f, setF] = useState({ name: '', phone: '', what: '', title: '' });
+  const [msg, setMsg] = useState('');
+  const [dup, setDup] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const shop = kind === 'shop';
+  const set = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setDup(null); };
+  async function save() {
+    setMsg('');
+    if (shop && !f.title.trim()) return setMsg('Give it a name.');
+    if (!shop && (!f.name.trim() || f.phone.replace(/\D/g, '').length < 7)) return setMsg('A client name and a phone number are both needed.');
+    setBusy(true);
+    const j = shop ? await post({ op: 'shop', title: f.title }) : await post({ op: 'inquiry', name: f.name, phone: f.phone, what: f.what, force: !!dup });
+    setBusy(false);
+    if (j.dup) { setDup(j.dup); return; }
+    if (j.thread) onAdded(j.thread);
+  }
+  return (
+    <div className="sheet" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="pane">
+        <h3>{shop ? 'New shop or admin item' : 'New inquiry'}</h3>
+        <p className="hint" style={{ margin: '0 0 10px' }}>{shop ? 'The code is assigned for you.' : 'It goes on the Leads board like a phone call, with its own INQ number.'}</p>
+        {shop ? <input value={f.title} onChange={set('title')} placeholder="e.g. bandsaw blade, van insurance" style={{ marginBottom: 8 }} autoFocus /> : <>
+          <input value={f.name} onChange={set('name')} placeholder="Client name" autoComplete="off" style={{ marginBottom: 8 }} autoFocus />
+          <input value={f.phone} onChange={set('phone')} type="tel" placeholder="Phone" style={{ marginBottom: 8 }} />
+          <input value={f.what} onChange={set('what')} placeholder="What they want, one line" style={{ marginBottom: 8 }} />
+        </>}
+        {msg && <p className="err">{msg}</p>}
+        {dup && <p className="err">{dup.kind === 'client' ? `${dup.who} is already a client.` : `Already have “${dup.what}” for ${dup.who} (${dup.code}).`} Tap Add again to make a new one anyway.</p>}
+        <div className="row"><button className="btn" onClick={onClose}>Cancel</button><button className="btn go" disabled={busy} onClick={save}>{dup ? 'Add anyway' : 'Add'}</button></div>
+      </div>
+    </div>
+  );
+}

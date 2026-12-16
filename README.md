@@ -10,6 +10,21 @@ Design reference: the "ARCANA Project Inquiry App" design canvas (Board, AppNav,
 - **Ticket** (`/leads/INQ-…`): client, their words, files, next step, callback owner, notes and history.
 - **+ New inquiry** for calls, emails, referrals and walk-ins.
 
+## Quick log (log.arcana.work, or app.arcana.work/log)
+Phone page for the play-by-play: tabs for Projects, Proposals (open inquiries) and Shop & admin. Tap a thread to type,
+hold it to talk (chirp, talk, let go, chirp). A voice note is transcribed by OpenAI and saved to Dropbox at the same time;
+a tag screen follows, and a spoken date ("install moved to Monday") becomes a real date, asked about when it could mean two.
+Each note also goes into that project's or inquiry's history. Notes wait on the phone without signal; audio waits in the
+database until it is transcribed and in Dropbox (the 5-minute cron retries). Log → Week report groups the last 7 days by thread.
+
+Settings (Vercel → Environment Variables):
+- `OPENAI_API_KEY` (required for voice notes); `OPENAI_TRANSCRIBE_MODEL` (default `gpt-4o-mini-transcribe`)
+- `LOG_VOCAB_CSV_URL`: a Google Sheet published as CSV. Column A = word to spell right (vendors, people, materials),
+  column B = what it gets misheard as (several separated by `;`). Read once an hour.
+- `LOG_DROPBOX_ROOT` (default `Arcana Projects/_Log Audio`), audio filed by month.
+- `LOG_WRITE_EVENTS`: notes go into job histories everywhere except Vercel preview builds; set `1` to force on, `0` off.
+- Domain: add `log.arcana.work` to this Vercel project; the middleware shows only the log (and sign-in) there.
+
 ## Run locally
 `npm install && npm run dev` → http://localhost:3000. Without `DATABASE_URL` it uses a built-in database in `./.data`;
 sign in with password `changeme`.
