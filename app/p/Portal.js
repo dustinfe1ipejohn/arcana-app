@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { derive, money } from '../../lib/proposalModel.js';
+import { derive, money, deadlinePlan, fmtDate } from '../../lib/proposalModel.js';
 import { TERMS } from '../../lib/terms.js';
 import PrintButton from './PrintButton.js';
 import ClientCert from './ClientCert.js';
@@ -20,6 +20,10 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
     if (!g) areas.push((g = { area: a, lines: [] }));
     g.lines.push(l);
   }
+  // The deadline shows only if the proposal says so, and only while it can still be met on the timeline.
+  const todayNY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(meta.issued ? new Date(meta.issued) : new Date());
+  const dl0 = data.showDeadline !== false && data.deadline ? deadlinePlan(data.deadline, data.timeline, todayNY) : null;
+  const dl = dl0 && !(dl0.lateDays > 0) ? dl0 : null; // a date the timeline can't reach stays off the client's copy
   const statusChip = signed ? 'Signed · deposit due' : 'Awaiting signature';
   const num = meta.ref.replace(/^INQ-/, '');
   const vLabel = `${num} · V${meta.version || 1}`;
@@ -40,6 +44,7 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
               <div className="pp-f"><span className="l">Issued</span><span className="v">{day(meta.issued) || 'Draft'}</span></div>
               <div className="pp-f"><span className="l">Status</span><span><span className="chip2">{statusChip}</span></span></div>
               <div className="pp-f"><span className="l">Contract</span><span className="v">{money(v.total)}</span></div>
+              {dl && <div className="pp-f pp-need"><span className="l">Needed by</span><span className="v">{fmtDate(dl.deadline, { month: 'short', day: 'numeric', year: 'numeric' })}</span></div>}
             </div>
           </div>
           <div className="pp-act noprint">
@@ -130,7 +135,7 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
         <section className="tl" aria-label="Project milestones">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
             <h2>Project milestones</h2>
-            <span style={{ fontSize: 13, color: 'var(--mute2)' }}>{data.timeline ? `Estimated ${data.timeline} from signing` : ''}</span>
+            <span style={{ fontSize: 13, color: 'var(--mute2)' }}>{data.timeline ? `Estimated ${data.timeline} from signing` : ''}{dl?.weeks ? ` · needed by ${fmtDate(dl.deadline, { month: 'short', day: 'numeric' })}: sign and pay the deposit by ${fmtDate(dl.startBy, { month: 'short', day: 'numeric' })}` : ''}</span>
           </div>
           <div className="tlrow">
             {v.milestones.map((m, i) => (
@@ -176,6 +181,7 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
               <div style={{ flex: '1 1 300px', fontSize: 14, lineHeight: 1.55, color: 'var(--mute)' }}>
                 <h2 style={{ margin: '0 0 6px' }}>Authorization</h2>
                 Signing accepts the scope, the payment schedule and the Terms and Conditions above. The signing date is Day 0.{data.timeline ? ` Estimated completion is ${data.timeline} from that date.` : ''}
+                {dl?.weeks && <> To meet the {fmtDate(dl.deadline, { month: 'long', day: 'numeric' })} date, we need the signed proposal and the deposit by <b style={{ color: 'var(--ink, inherit)', fontWeight: 500 }}>{fmtDate(dl.startBy, { weekday: 'long', month: 'long', day: 'numeric' })}</b>; after that, the date moves with the timeline.</>}
               </div>
               <div style={{ flex: '0 1 240px' }}><label className="lbl2" htmlFor="pp-name" style={{ color: 'var(--mute)' }}>Your name</label><input id="pp-name" name="name" className="fi2" autoComplete="name" placeholder="Full name" required /></div>
               <label className="chk"><input type="checkbox" name="agree" required /><span>I've read the proposal and the <a href="#terms" style={{ color: 'var(--accent)' }}>Terms and Conditions</a>, and I accept them.</span></label>

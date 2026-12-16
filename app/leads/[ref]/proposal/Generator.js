@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { billToOf, checkCert, CHECKS, CUSTOM_FINISH, FINISHES, ITEM_CHECKS, SECTIONS, qtyN, dimsLine, dimsTag, itemTitle, approvalKey, derive, money, normalizeChecks, titleCase, titleLines } from '../../../../lib/proposalModel.js';
+import { billToOf, checkCert, CHECKS, CUSTOM_FINISH, FINISHES, ITEM_CHECKS, SECTIONS, qtyN, dimsLine, dimsTag, itemTitle, approvalKey, derive, money, normalizeChecks, titleCase, titleLines, deadlinePlan, fmtDate } from '../../../../lib/proposalModel.js';
 import IntakePane from './IntakePane.js';
 
 // Timeline choices for Payments and terms (shown on the client's proposal as "Estimated … from signing").
@@ -147,6 +147,31 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                   : <div className="sub" style={{ fontSize: 12, paddingTop: 10 }}>Not shown on the proposal</div>}
               </div>
             </div>
+            {(() => {
+              const todayNY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+              const dp = deadlinePlan(d.deadline, d.timeline, todayNY);
+              const tight = dp?.weeks && dp.lateDays > 0;
+              const soon = dp?.weeks && !tight && dp.daysLeft <= 7;
+              return (
+                <div className={`pg-dl${tight ? ' bad' : soon ? ' soon' : ''}`}>
+                  <div>
+                    <label htmlFor="g-dl">Deadline · needed by</label>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <input id="g-dl" className="fi" type="date" value={d.deadline || ''} onChange={(e) => set({ deadline: e.target.value })} />
+                      {d.deadline && <button type="button" className="btn tight" onClick={() => set({ deadline: '' })} aria-label="Clear the deadline">×</button>}
+                    </div>
+                    {lead.neededBy && lead.neededBy !== d.deadline && <button type="button" className="pg-dl-from" onClick={() => set({ deadline: lead.neededBy })}>Client asked for {fmtDate(lead.neededBy)} on the inquiry: use it</button>}
+                  </div>
+                  <div className="pg-dl-say">
+                    {!d.deadline ? <span className="sub" style={{ fontSize: 13 }}>No deadline. {lead.neededBy ? '' : 'The client didn’t give one on the inquiry.'}</span>
+                      : !dp?.weeks ? <span>Pick a timeline under Payments and terms to check this date.</span>
+                      : tight ? <span><b>Can’t make it on {d.timeline}.</b> Signed with the deposit today, the long end lands {fmtDate(dp.ifToday)}: {dp.lateDays} day{dp.lateDays === 1 ? '' : 's'} late. Shorten the timeline, move the date, or say it’s a rush. It stays off the client’s copy until it works.</span>
+                      : <span>To make {fmtDate(d.deadline)} on {d.timeline}: <b>signed and deposit paid by {fmtDate(dp.startBy)}</b>{soon ? ` (${dp.daysLeft <= 0 ? 'today' : `${dp.daysLeft} day${dp.daysLeft === 1 ? '' : 's'} from now`})` : ''}.</span>}
+                    {d.deadline && <label className="pg-addr-on" style={{ marginTop: 6 }}><input type="checkbox" checked={d.showDeadline !== false} onChange={(e) => set({ showDeadline: e.target.checked })} /> Show on the proposal, with the sign-and-deposit-by date</label>}
+                  </div>
+                </div>
+              );
+            })()}
             <div className="pg-prep">
               <span className="pg-lbl" style={{ margin: 0 }}>Prepared by</span>
               {partners.map((n) => <button key={n} type="button" className={`gopt${d.preparedBy === n ? ' on' : ''}`} onClick={() => set({ preparedBy: d.preparedBy === n ? '' : n })}>{n}</button>)}

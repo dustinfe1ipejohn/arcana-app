@@ -114,3 +114,4 @@ ul.ex { margin: 0; padding-left: 18px; display: flex; flex-direction: column; ga
 @media (max-width: 760px) { .paygrid { grid-template-columns: 1fr 1fr; } .paysent { grid-template-columns: 1fr 1fr; } .paysent button { grid-column: 1 / -1; } }
 /* Tax certificate upload, inside Payments right under the sales tax line */
 .certin { border-top: 1px solid var(--line2); padding-top: 12px; }
+.pp-need .v { color: var(--accent); }
