@@ -229,18 +229,25 @@ export default function LogApp({ who }) {
     setLive(null);
     chirp(false, arcade); buzz([20, 40, 20]);
     releaseMicLater();
-    if (!mr) return;
+    if (!mr) { if (ms >= 700) say('The microphone wasn’t ready yet (the first time, Safari asks for it). Hold the card again.'); return; }
     mr.onstop = () => {
       const blob = new Blob(R.chunks, { type: mr.mimeType || 'audio/mp4' });
-      if (cancel || ms < 700 || !blob.size) { if (!cancel && ms < 700) say('Too short. Hold, talk, then let go.'); return; }
+      if (cancel) return;
+      if (ms < 700) { say('Too short. Hold, talk, then let go.'); return; }
+      if (!blob.size) { say('No sound was captured. Check that this site may use the microphone, or tap the thread to type.'); return; }
       queue({ cid: newCid(), type: 'voice', kind: thread.kind, id: thread.id, at: new Date().toISOString(), ms, blob }, thread);
     };
     try { mr.stop(); } catch {}
   }
   useEffect(() => {
-    const up = () => stop(false), cancel = () => stop(true);
-    window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel);
-    return () => { window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel); };
+    // On iPhone a finger that drifts during a long hold makes Safari start scrolling, which cancels the touch
+    // (pointercancel). Once recording, scrolling is blocked, and a cancel still saves what was recorded.
+    const up = () => stop(false);
+    const noScroll = (e) => { if (rec.current.held) e.preventDefault(); };
+    window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    window.addEventListener('touchmove', noScroll, { passive: false });
+    window.addEventListener('touchend', up); window.addEventListener('touchcancel', up);
+    return () => { window.removeEventListener('touchend', up); window.removeEventListener('touchcancel', up); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); window.removeEventListener('touchmove', noScroll); };
   });
   function tap(thread) {
     const R = rec.current;
