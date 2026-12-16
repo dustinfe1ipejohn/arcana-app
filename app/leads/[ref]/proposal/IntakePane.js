@@ -97,7 +97,7 @@ export default function IntakePane({ refId, lead, files, filesNote }) {
     <aside className="pg-intake" aria-label="File gallery">
       <div className="pg-colh" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 8 }}>
         File gallery
-        <button type="button" className="ic-open" onClick={() => setCalc(true)} title="Convert feet and inches to whole inches">Ft-in → in</button>
+        <button type="button" className="ic-open" onClick={() => setCalc(true)} title="Feet and inches to whole inches">Conversion Calculator</button>
       </div>
       {calc && <InchCalc onClose={() => setCalc(false)} />}
       <section className="pg-box" style={{ gap: 10 }}>
