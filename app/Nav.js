@@ -17,9 +17,9 @@ export default async function Nav({ who, active = 'leads' }) {
   const inNow = team.filter((t) => t.in).length;
   return (
     <header className="nav pad">
-      <a className="logo" href="/leads" aria-label="ARCANA, go to leads"><img src="/wordmark-white.svg" alt="ARCANA" /></a>
+      <a className="logo" href="/dashboard" aria-label="ARCANA, go to the dashboard"><img src="/wordmark-white.svg" alt="ARCANA" /></a>
       <nav aria-label="Main">
-        <span title="Coming later">Dashboard</span>
+        <a href="/dashboard" className={active === 'dashboard' ? 'on' : ''} aria-current={active === 'dashboard' ? 'page' : undefined}>Dashboard</a>
         <a href="/leads" className={active === 'leads' ? 'on' : ''} aria-current={active === 'leads' ? 'page' : undefined}>Leads{n ? <span className="count">{n}</span> : null}</a>
         <a href="/projects" className={active === 'projects' ? 'on' : ''} aria-current={active === 'projects' ? 'page' : undefined}>Projects</a>
         <a href="/clients" className={active === 'clients' ? 'on' : ''} aria-current={active === 'clients' ? 'page' : undefined}>Clients</a>

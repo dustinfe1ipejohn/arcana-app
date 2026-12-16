@@ -4,7 +4,7 @@ import { currentUser, people } from '../../lib/auth.js';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Sign in · ARCANA' };
 
-const safeNext = (n) => (/^\/(leads|log)(\/[\w-]*)*(\?[\w=&%.-]*)?$/.test(String(n || '')) ? String(n) : '/leads');
+const safeNext = (n) => (/^\/(leads|log|dashboard)(\/[\w-]*)*(\?[\w=&%.-]*)?$/.test(String(n || '')) ? String(n) : '/dashboard');
 
 export default async function Login({ searchParams }) {
   const sp = await searchParams;

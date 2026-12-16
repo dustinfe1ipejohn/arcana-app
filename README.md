@@ -10,6 +10,18 @@ Design reference: the "ARCANA Project Inquiry App" design canvas (Board, AppNav,
 - **Ticket** (`/leads/INQ-…`): client, their words, files, next step, callback owner, notes and history.
 - **+ New inquiry** for calls, emails, referrals and walk-ins.
 
+## Dashboard calendar (/dashboard, the home page)
+Two weeks by default (Month one tap away). Rule: every date has one owner record; the calendar only shows it.
+- Shown from their own records: project deadline and next-step date (Projects), a lead's needed-by (Leads), a date in a
+  log note (quick log / Log page; tagged Delivery = delivery / install). Dragging one to another day changes that record
+  and writes the move into its history.
+- Stored for the calendar itself: shop-wide events (holiday closures, the weekly Monday meeting) and crew time off.
+- Time off: crew ask in the time clock (arcana-clock `/off`, name + PIN), which posts to `/api/timeoff` with
+  `PROJECTS_FEED_SECRET`. It shows striped until Dustin or Jack approves or denies it on the dashboard. New requests email
+  `INTAKE_EMAILS` (not on preview builds).
+- Phone calendar: a read-only .ics address on the dashboard (Phone calendar), keyed off `SESSION_SECRET`.
+- Proposal generator: **Ft-in → in** in the file gallery converts architectural dimensions to whole inches.
+
 ## Quick log (log.arcana.work, or app.arcana.work/log)
 Phone page for the play-by-play: tabs for Projects, Proposals (open inquiries) and Shop & admin. Tap a thread to type,
 hold it to talk (chirp, talk, let go, chirp). A voice note is transcribed by OpenAI and saved to Dropbox at the same time;

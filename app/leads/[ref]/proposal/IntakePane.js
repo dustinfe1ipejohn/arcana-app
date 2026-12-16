@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import PdfView from './PdfView.js';
+import InchCalc from './InchCalc.js';
 
 const VIEW = /\.(pdf|jpe?g|png|gif|webp)$/i;
 const isPdf = (n) => /\.pdf$/i.test(n);
@@ -90,11 +91,15 @@ export default function IntakePane({ refId, lead, files, filesNote }) {
   const first = files.find((f) => /_ticket_v\d+\.pdf$/i.test(f.name)) || files.find((f) => isPdf(f.name)) || files.find((f) => VIEW.test(f.name));
   const [open, setOpen] = useState(first?.name || '');
   const src = (name) => `/api/leads/${refId}/file?name=${encodeURIComponent(name)}`;
-
+  const [calc, setCalc] = useState(false);
 
   return (
     <aside className="pg-intake" aria-label="File gallery">
-      <div className="pg-colh">File gallery</div>
+      <div className="pg-colh" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 8 }}>
+        File gallery
+        <button type="button" className="ic-open" onClick={() => setCalc(true)} title="Convert feet and inches to whole inches">Ft-in → in</button>
+      </div>
+      {calc && <InchCalc onClose={() => setCalc(false)} />}
       <section className="pg-box" style={{ gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
           <div className="meta">Files ({files.length})</div>

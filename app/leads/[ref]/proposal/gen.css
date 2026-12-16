@@ -251,3 +251,26 @@
 .pg-hrow .fi { height: 32px; font-size: 13px; }
 .pg-send { display: flex; flex-direction: column; gap: 6px; margin-bottom: 4px; }
 .pg-send .fi { width: 100%; box-sizing: border-box; }
+
+/* Ft-in → inches calculator (pop-up from the file gallery) */
+.ic-open { font: 400 11px/1 'DM Sans', sans-serif; letter-spacing: .04em; text-transform: none; padding: 5px 8px; border: 1px solid var(--ink); background: #fff; color: var(--ink); border-radius: 2px; cursor: pointer; margin-bottom: 2px; }
+.ic-open:hover { background: var(--ink); color: #fff; }
+.ic-scrim { position: fixed; inset: 0; z-index: 70; background: rgba(35,31,32,.35); display: flex; align-items: flex-start; justify-content: center; padding: 10vh 16px 16px; }
+.ic-box { background: #fff; width: min(400px, 100%); border-radius: 4px; box-shadow: 0 18px 50px rgba(0,0,0,.3); padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 12px; }
+.ic-head { display: flex; justify-content: space-between; align-items: center; }
+.ic-head b { font-weight: 500; font-size: 16px; }
+.ic-x { background: none; border: 0; font-size: 24px; line-height: 1; cursor: pointer; padding: 2px 6px; color: var(--ink); }
+.ic-mode { display: flex; border: 1px solid var(--ink); border-radius: 2px; width: max-content; }
+.ic-mode button { background: #fff; border: 0; padding: 7px 12px; font-size: 13px; cursor: pointer; }
+.ic-mode button.on { background: var(--ink); color: #fff; }
+.ic-rows { display: flex; flex-direction: column; gap: 6px; }
+.ic-row { display: grid; grid-template-columns: 1fr 92px 24px; gap: 8px; align-items: center; }
+.ic-row .fi { min-height: 38px; padding: 6px 10px; font-family: ui-monospace, Menlo, monospace; font-size: 14px; }
+.ic-row.bad .fi { border-color: var(--flag-line); }
+.ic-val { font-size: 13px; color: var(--ink2); text-align: right; white-space: nowrap; }
+.ic-row.bad .ic-val { color: var(--flag); }
+.ic-del { background: none; border: 0; color: var(--mute); cursor: pointer; font-size: 16px; }
+.ic-add { align-self: flex-start; background: none; border: 0; padding: 4px 0; font-size: 13px; cursor: pointer; text-decoration: underline; }
+.ic-out { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.ic-total { font-size: 28px; font-weight: 500; line-height: 1.1; }
+.ic-out .btn:disabled { opacity: .4; cursor: not-allowed; }

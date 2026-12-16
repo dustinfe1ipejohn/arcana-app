@@ -1,6 +1,6 @@
 import { signIn, COOKIE } from '../../../lib/auth.js';
 
-const safeNext = (n) => (/^\/(leads|log)(\/[\w-]*)*(\?[\w=&%.-]*)?$/.test(String(n || '')) ? String(n) : '/leads');
+const safeNext = (n) => (/^\/(leads|log|dashboard)(\/[\w-]*)*(\?[\w=&%.-]*)?$/.test(String(n || '')) ? String(n) : '/dashboard');
 
 export async function POST(req) {
   const f = await req.formData();
