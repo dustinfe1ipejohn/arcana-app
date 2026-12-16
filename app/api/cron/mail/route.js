@@ -1,7 +1,7 @@
 import { currentUser } from '../../../../lib/auth.js';
 import { checkMail } from '../../../../lib/mailin.js';
 import { checkDeposits } from '../../../../lib/deposits.js';
-import { retryLog } from '../../../../lib/log.js';
+import { retryLog, pruneLogAudio } from '../../../../lib/log.js';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -14,6 +14,7 @@ export async function GET(req) {
   const deposits = await checkDeposits().catch((e) => { console.error('deposits', e); return { error: e.message }; });
   // Quick-log voice notes still waiting for a transcript or for Dropbox.
   const log = await retryLog({ deadline: Date.now() + 15000 }).catch((e) => { console.error('log', e); return { error: e.message }; });
+  log.pruned = (await pruneLogAudio().catch((e) => { console.error('log prune', e); return { error: e.message }; })).deleted;
   try { return Response.json({ ...(await checkMail()), deposits, log }); } catch (e) { console.error(e); return Response.json({ error: e.message, deposits, log }, { status: 500 }); }
 }
 

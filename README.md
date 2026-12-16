@@ -22,6 +22,8 @@ Settings (Vercel → Environment Variables):
 - `LOG_VOCAB_CSV_URL`: a Google Sheet published as CSV. Column A = word to spell right (vendors, people, materials),
   column B = what it gets misheard as (several separated by `;`). Read once an hour.
 - `LOG_DROPBOX_ROOT` (default `Arcana Projects/_Log Audio`), audio filed by month.
+- `LOG_AUDIO_KEEP_DAYS` (default 30): recordings are deleted from Dropbox this long after they were made, once
+  transcribed. The transcripts stay. `0` keeps recordings forever.
 - `LOG_WRITE_EVENTS`: notes go into job histories everywhere except Vercel preview builds; set `1` to force on, `0` off.
 - Domain: add `log.arcana.work` to this Vercel project; the middleware shows only the log (and sign-in) there.
 
