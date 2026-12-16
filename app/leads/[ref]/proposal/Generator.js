@@ -1,5 +1,6 @@
 'use client';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { billToOf, checkCert, CHECKS, CUSTOM_FINISH, FINISHES, ITEM_CHECKS, SECTIONS, qtyN, dimsLine, dimsTag, itemTitle, approvalKey, derive, money, normalizeChecks, titleCase, titleLines, deadlinePlan, deadlineOn, fmtDate } from '../../../../lib/proposalModel.js';
 import IntakePane from './IntakePane.js';
 
@@ -17,7 +18,8 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
   const [status, setStatus] = useState(initialStatus);
   const [save, setSave] = useState('saved'); // saved | dirty | saving | error
   const [msg, setMsg] = useState(null); // { kind: ok|err, text, link }
-  const [confirmSend, setConfirmSend] = useState(false);
+  const [confirmSend, setConfirmSend] = useState(false); // kept for the inputs that reset it
+  const [submitOpen, setSubmitOpen] = useState(false);
   // Who gets it: the client record's email wins over the one on the inquiry (it's the one you'd have corrected).
   const [sendTo, setSendTo] = useState(lead.clientEmail || lead.email || '');
   const [sendCc, setSendCc] = useState(status.sentCc || '');
@@ -65,10 +67,10 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
   }
 
   async function send() {
-    if (!confirmSend) { setConfirmSend(true); return; }
     setBusy(true); setConfirmSend(false); setMsg(null);
     try {
       const j = await post('send', { to: sendTo, cc: sendCc });
+      setSubmitOpen(false);
       setStatus((s) => ({ ...s, status: 'sent', version: j.version, sentAt: new Date().toISOString(), sentTo: j.to }));
       setMsg({ kind: 'ok', text: j.emailed ? `Proposal V${j.version} emailed to ${j.to}${j.cc ? ` (cc ${j.cc})` : ''}. The card moved to Proposal sent.` : `Proposal V${j.version} is ready. ${j.reason} Copy the link below and send it yourself.`, link: j.link });
     } catch { /* message already shown */ }
@@ -113,6 +115,12 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
     } catch { /* shown */ }
     setBusy(false);
   }
+  useEffect(() => {
+    if (!submitOpen) return;
+    const esc = (e) => { if (e.key === 'Escape') setSubmitOpen(false); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [submitOpen]);
   const saveText = { saved: 'All changes saved', dirty: 'Saving…', saving: 'Saving…', error: 'Not saved' }[save];
   const [origin, setOrigin] = useState('');
   // Same address the client was emailed: app.arcana.work on the live site, whatever host this is otherwise.
@@ -373,45 +381,76 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
           </section>
 
           <section className="pg-box">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-              <div className="meta">Before it can be sent</div>
-              <span className="sub" style={{ fontSize: 13 }}>{v.missing.length ? `${v.missing.length} open` : approvedNow ? 'All set' : 'Needs approval'}</span>
-            </div>
-            {v.missing.slice(0, 8).map((m) => <div key={m} style={{ fontSize: 14, display: 'flex', gap: 8, alignItems: 'center' }}><span aria-hidden="true" className="dot" />{m}</div>)}
-            {v.missing.length > 8 && <div className="sub">and {v.missing.length - 8} more</div>}
-            {!locked && ready && d.preparedBy && (
-              <div className={`pg-approve${approvedNow ? ' ok' : ''}`}>
-                {approvedNow ? <>✓ Approved by {status.approvedBy} · {when(status.approvedAt)}</>
-                  : canApprove ? <>
-                      <span>{changedSince ? `Changed since ${status.approvedBy} approved. ` : ''}{d.preparedBy} prepared this. Check it, then approve.</span>
-                      <button type="button" className="btn tight solid" disabled={busy} onClick={approve}>Approve as {me}</button>
-                    </>
-                  : <span>{changedSince ? `Changed since ${status.approvedBy} approved, so it needs approving again. ` : ''}Waiting for {other} to approve. {other} opens this page and presses Approve.</span>}
-              </div>
-            )}
             {!locked && (
               <>
-                <div className="pg-send">
-                  <label className="pg-lbl" htmlFor="g-to">Send to</label>
-                  <input id="g-to" className="fi" type="email" list="g-known" value={sendTo} onChange={(e) => { setSendTo(e.target.value); setConfirmSend(false); }} placeholder="client@email.com" autoComplete="off" />
-                  {lead.clientEmail && lead.email && lead.clientEmail.toLowerCase() !== lead.email.toLowerCase() && (
-                    <span className="sub" style={{ fontSize: 12 }}>From the client record. The inquiry had {lead.email}; sending updates it.</span>
-                  )}
-                  <label className="pg-lbl" htmlFor="g-cc">CC <span className="sub" style={{ textTransform: 'none', letterSpacing: 0 }}>(optional, separate with commas)</span></label>
-                  <input id="g-cc" className="fi" list="g-known" value={sendCc} onChange={(e) => { setSendCc(e.target.value); setConfirmSend(false); }} placeholder="pm@company.com, owner@company.com" autoComplete="off" />
-                  <datalist id="g-known">{(lead.knownEmails || []).map((k) => <option key={k.email} value={k.email}>{k.name}</option>)}</datalist>
-                  <span className="sub" style={{ fontSize: 12 }}>CC'd people also get the deposit invoice and any payment details.</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+                  <div className="meta">Submit</div>
+                  <span className="sub" style={{ fontSize: 13 }}>{v.missing.length ? `${v.missing.length} open item${v.missing.length === 1 ? '' : 's'}` : !d.preparedBy ? 'Choose who prepared it' : approvedNow ? 'Approved · ready to send' : `Needs ${other}'s approval`}</span>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 8 }}>
                   <button type="button" className="btn" style={{ justifyContent: 'center' }} disabled={save === 'saving'} onClick={saveNow}>{save === 'saving' ? 'Saving…' : justSaved ? 'Saved ✓' : 'Save'}</button>
-                  <button type="button" className={`btn ${ready && approvedNow && !busy ? 'solid' : 'off'}`} disabled={!ready || !approvedNow || busy} onClick={send} style={{ justifyContent: 'center' }}
-                    title={!ready ? 'Answer the open items first' : !approvedNow ? `Needs ${other}'s approval` : ''}>
-                    {busy ? 'Sending…' : confirmSend ? `Press again to send to ${sendTo || 'the client'}${sendCc.trim() ? ` + cc` : ''}` : status.version ? `Send V${status.version + 1}` : 'Send'}
-                  </button>
+                  <button type="button" className="btn solid" style={{ justifyContent: 'center' }} onClick={() => { setMsg(null); setSubmitOpen(true); }}>Submit</button>
                 </div>
-                {(!ready || !approvedNow) && <span className="sub" style={{ fontSize: 12 }}>{!ready ? 'Send unlocks once the open items above are answered' : `Send unlocks once ${other} approves`}.</span>}
-                {confirmSend && <button type="button" className="btn full" style={{ justifyContent: 'center' }} onClick={() => setConfirmSend(false)}>Cancel</button>}
               </>
+            )}
+            {submitOpen && !locked && createPortal(
+              <div className="ic-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) setSubmitOpen(false); }}>
+                <div className="ic-box sb-box" role="dialog" aria-modal="true" aria-label="Before it can be sent">
+                  <div className="ic-head">
+                    <b>Before it can be sent</b>
+                    <button type="button" className="ic-x" aria-label="Close" onClick={() => setSubmitOpen(false)}>×</button>
+                  </div>
+                  <div className="sb-step">
+                    <div className="sb-n">{ready ? '✓' : '1'}</div>
+                    <div className="sb-body">
+                      <div className="sb-t">{ready ? 'Nothing open' : `${v.missing.length} open item${v.missing.length === 1 ? '' : 's'}`}</div>
+                      {v.missing.map((m) => <div key={m} style={{ fontSize: 14, display: 'flex', gap: 8, alignItems: 'center' }}><span aria-hidden="true" className="dot" />{m}</div>)}
+                      {!ready && <span className="sub" style={{ fontSize: 12 }}>Close this, answer them in the builder, then Submit again.</span>}
+                    </div>
+                  </div>
+                  <div className={`sb-step${ready ? '' : ' off'}`}>
+                    <div className="sb-n">{approvedNow ? '✓' : '2'}</div>
+                    <div className="sb-body">
+                      <div className="sb-t">{d.preparedBy ? `${other} approves` : 'Prepared by'}</div>
+                      {!d.preparedBy ? <span style={{ fontSize: 14 }}>Choose who prepared it at the top of the builder.</span>
+                        : !ready ? <span className="sub" style={{ fontSize: 13 }}>After the open items.</span>
+                        : <div className={`pg-approve${approvedNow ? ' ok' : ''}`} style={{ margin: 0 }}>
+                            {approvedNow ? <>✓ Approved by {status.approvedBy} · {when(status.approvedAt)}</>
+                              : canApprove ? <>
+                                  <span>{changedSince ? `Changed since ${status.approvedBy} approved. ` : ''}{d.preparedBy} prepared this. Check it, then approve.</span>
+                                  <button type="button" className="btn tight solid" disabled={busy} onClick={approve}>Approve as {me}</button>
+                                </>
+                              : <span>{changedSince ? `Changed since ${status.approvedBy} approved, so it needs approving again. ` : ''}Waiting for {other}. {other} opens this proposal, presses Submit and approves.</span>}
+                          </div>}
+                    </div>
+                  </div>
+                  <div className={`sb-step${ready && approvedNow ? '' : ' off'}`}>
+                    <div className="sb-n">3</div>
+                    <div className="sb-body">
+                      <div className="sb-t">Send</div>
+                      <div className="pg-send" style={{ margin: 0 }}>
+                        <label className="pg-lbl" htmlFor="g-to">Send to</label>
+                        <input id="g-to" className="fi" type="email" list="g-known" value={sendTo} onChange={(e) => setSendTo(e.target.value)} placeholder="client@email.com" autoComplete="off" />
+                        {lead.clientEmail && lead.email && lead.clientEmail.toLowerCase() !== lead.email.toLowerCase() && (
+                          <span className="sub" style={{ fontSize: 12 }}>From the client record. The inquiry had {lead.email}; sending updates it.</span>
+                        )}
+                        <label className="pg-lbl" htmlFor="g-cc">CC <span className="sub" style={{ textTransform: 'none', letterSpacing: 0 }}>(optional, separate with commas)</span></label>
+                        <input id="g-cc" className="fi" list="g-known" value={sendCc} onChange={(e) => setSendCc(e.target.value)} placeholder="pm@company.com, owner@company.com" autoComplete="off" />
+                        <datalist id="g-known">{(lead.knownEmails || []).map((k) => <option key={k.email} value={k.email}>{k.name}</option>)}</datalist>
+                        <span className="sub" style={{ fontSize: 12 }}>CC'd people also get the deposit invoice and any payment details.</span>
+                      </div>
+                    </div>
+                  </div>
+                  {msg && <div className={`msg ${msg.kind}`} style={{ margin: 0 }} role="status">{msg.text}</div>}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 8 }}>
+                    <button type="button" className="btn" style={{ justifyContent: 'center' }} onClick={() => setSubmitOpen(false)}>Cancel</button>
+                    <button type="button" className={`btn ${ready && approvedNow && sendTo.trim() && !busy ? 'solid' : 'off'}`} disabled={!ready || !approvedNow || !sendTo.trim() || busy} onClick={send} style={{ justifyContent: 'center' }}>
+                      {busy ? 'Sending…' : `Send ${status.version ? `V${status.version + 1} ` : ''}to ${sendTo.trim() || 'the client'}${sendCc.trim() ? ' + cc' : ''}`}
+                    </button>
+                  </div>
+                </div>
+              </div>,
+              document.body,
             )}
             <span className="saveflag">{locked ? `Signed · only the deposit link can change · ${saveText.toLowerCase()}` : saveText}</span>
             {locked && <UndoSign refId={refId} />}

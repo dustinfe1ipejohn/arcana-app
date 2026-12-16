@@ -288,3 +288,12 @@
 .pg-dl.bad { border-color: var(--flag); background: #FDEDEA; }
 .pg-dl.bad b { color: var(--flag); }
 .pg-dl-from { background: none; border: 0; padding: 4px 0 0; font-size: 12.5px; text-decoration: underline; cursor: pointer; color: var(--ink2); text-align: left; }
+
+/* Submit pop-up (Before it can be sent) */
+.sb-box { width: min(560px, 100%); gap: 14px; max-height: 86vh; overflow-y: auto; }
+.sb-step { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sb-step.off { opacity: .45; }
+.sb-step.off input { pointer-events: none; }
+.sb-n { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--ink); display: flex; align-items: center; justify-content: center; font-size: 13px; }
+.sb-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sb-t { font-weight: 500; font-size: 15px; }
