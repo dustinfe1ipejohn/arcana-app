@@ -7,7 +7,8 @@ export function middleware(req) {
   const host = (req.headers.get('host') || '').toLowerCase();
   const p = req.nextUrl.pathname;
   if (host.startsWith('log.')) {
-    if (p === '/log' || p.startsWith('/api/log') || p === '/login' || p === '/api/login' || p.startsWith('/_next/')
+    if (p.startsWith('/in/')) { const url = req.nextUrl.clone(); url.pathname = '/log' + p; return NextResponse.rewrite(url); }
+    if (p === '/log' || p.startsWith('/log/in/') || p.startsWith('/api/log') || p === '/login' || p === '/api/login' || p.startsWith('/_next/')
       || p === '/log.webmanifest' || /^\/(icon|apple-icon|logo)[\w.-]*$/.test(p)) return NextResponse.next();
     const url = req.nextUrl.clone();
     url.pathname = '/log';

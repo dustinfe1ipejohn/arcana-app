@@ -344,6 +344,11 @@ export default function LogApp({ who }) {
             <button className="add" onClick={() => setSheet({ type: 'add', kind: cat })}>{cat === 'shop' ? '+ New shop or admin item' : '+ New inquiry'}</button>
           )}
         </div>
+        {data?.myLink && <p className="note"><button className="pill" onClick={async () => {
+          const url = location.origin + (location.host.startsWith('log.') ? '' : '/log') + data.myLink;
+          try { await navigator.clipboard.writeText(url); say('Your one-tap link is copied. Open it once on a phone, or set it as the Action Button’s address. Keep it to yourself.'); }
+          catch { window.prompt('Your one-tap link (keep it to yourself):', url); }
+        }}>Copy my one-tap sign-in link</button></p>}
         <p className="note">Signed in as {who}. Voice notes are saved to Dropbox and turned into text; each note also shows in that job’s history in the app.</p>
       </main>
 

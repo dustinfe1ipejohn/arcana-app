@@ -1,4 +1,4 @@
-import { currentUser } from '../../../lib/auth.js';
+import { currentUser, linkKey } from '../../../lib/auth.js';
 import { logData, saveText, updateNote, deleteNote, addShopThread, finishShopThread, addInquiry, LogError } from '../../../lib/log.js';
 
 export const runtime = 'nodejs';
@@ -10,7 +10,7 @@ const signedOut = () => Response.json({ error: 'Signed out. Reload the page to s
 export async function GET() {
   const who = await currentUser();
   if (!who) return signedOut();
-  return Response.json({ who, ...(await logData()) });
+  return Response.json({ who, myLink: `/in/${who.toLowerCase()}/${linkKey(who)}`, ...(await logData()) });
 }
 
 // POST JSON { op, ... }: note | update | delete | shop | shopDone | inquiry
