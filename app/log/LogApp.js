@@ -36,9 +36,20 @@ async function outbox(mode, fn) {
     t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
   });
 }
-const outPut = (item) => outbox('readwrite', (s) => { s.put(item); });
-const outDel = (cid) => outbox('readwrite', (s) => { s.delete(cid); });
-const outAll = () => outbox('readonly', (s) => new Promise((r) => { const q = s.getAll(); q.onsuccess = () => r(q.result || []); }));
+// If the phone's storage refuses (private browsing, a Safari quirk), notes wait in memory instead.
+const mem = new Map();
+const outPut = async (item) => { try { await outbox('readwrite', (s) => { s.put(item); }); mem.delete(item.cid); } catch (e) { mem.set(item.cid, item); trace('outbox in memory: ' + (e?.message || e)); } };
+const outDel = async (cid) => { mem.delete(cid); try { await outbox('readwrite', (s) => { s.delete(cid); }); } catch {} };
+const outAll = async () => { let a = []; try { a = await outbox('readonly', (s) => new Promise((r) => { const q = s.getAll(); q.onsuccess = () => r(q.result || []); })); } catch {} return [...a, ...[...mem.values()].filter((m) => !a.some((x) => x.cid === m.cid))]; };
+
+// ?debug on the address shows what the page is doing, to find out why a recording didn't save.
+const TR = [];
+let trSet = null;
+function trace(m) {
+  if (typeof location === 'undefined' || !location.search.includes('debug')) return;
+  TR.push(new Date().toLocaleTimeString([], { hour12: false }) + ' ' + m); if (TR.length > 14) TR.shift();
+  trSet && trSet(TR.length + ':' + Date.now());
+}
 
 // ---------- Sounds ----------
 let ac = null;
@@ -67,7 +78,13 @@ export default function LogApp({ who }) {
   const [waiting, setWaiting] = useState(0);         // notes still in the outbox
   const tagRef = useRef(null);                       // the note on the tag screen (kept in sync with sheet)
 
-  useEffect(() => { setCat(lsGet('qlog.cat', 'project')); setArcade(lsGet('qlog.arcade', true)); }, []);
+  const [, setTr] = useState('');
+  useEffect(() => { setCat(lsGet('qlog.cat', 'project')); setArcade(lsGet('qlog.arcade', true)); trSet = setTr; return () => { trSet = null; }; }, []);
+  useEffect(() => {
+    const bad = (e) => { const m = e?.reason?.message || e?.message || String(e?.reason || e); trace('error: ' + m); setToast('Something went wrong: ' + m); };
+    window.addEventListener('unhandledrejection', bad); window.addEventListener('error', bad);
+    return () => { window.removeEventListener('unhandledrejection', bad); window.removeEventListener('error', bad); };
+  }, []);
   const say = useCallback((m) => { setToast(m); clearTimeout(say.t); say.t = setTimeout(() => setToast(''), 4500); }, []);
 
   const load = useCallback(async () => {
@@ -104,7 +121,7 @@ export default function LogApp({ who }) {
         try {
           if (it.type === 'voice') {
             const fd = new FormData();
-            fd.append('audio', it.blob, 'note'); fd.append('kind', it.kind); fd.append('id', String(it.id)); fd.append('cid', it.cid);
+            fd.append('audio', it.blob || new Blob([it.buf], { type: it.mime || 'audio/mp4' }), 'note'); fd.append('kind', it.kind); fd.append('id', String(it.id)); fd.append('cid', it.cid);
             fd.append('at', it.at); fd.append('ms', String(it.ms || ''));
             if (it.tags) fd.append('tags', JSON.stringify(it.tags));
             r = await fetch('/api/log/voice', { method: 'POST', body: fd });
@@ -112,7 +129,8 @@ export default function LogApp({ who }) {
             r = await fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'note', kind: it.kind, id: it.id, cid: it.cid, at: it.at, text: it.text, tags: it.tags }) });
           }
           j = await r.json().catch(() => ({}));
-        } catch { break; } // no signal: try again later
+        } catch (e) { trace('send failed: ' + (e?.message || e)); break; } // no signal: try again later
+        trace(`sent ${it.type}: ${r.status} ${j.error || ''}`);
         if (r.status === 401) { say('Signed out. Reload to sign in; your notes are kept on this phone.'); break; }
         if (r.ok && j.note) { await outDel(it.cid); merge(j.note); }
         else if (r.status === 400) { await outDel(it.cid); say(j.error || 'A note could not be saved.'); }
@@ -144,12 +162,13 @@ export default function LogApp({ who }) {
   }
 
   async function queue(item, thread) {
-    await outPut(item);
-    setWaiting((w) => w + 1);
     const note = { cid: item.cid, kind: item.kind, tid: item.id, source: item.type, status: 'sending', body: item.text || null, tags: [], at: item.at,
       t_name: thread.name, t_code: thread.code };
     tagRef.current = note;
     setSheet({ type: 'tag', note });
+    trace(`queued ${item.type} ${item.buf ? item.buf.byteLength + ' bytes' : ''}`);
+    await outPut(item);
+    setWaiting((w) => w + 1);
     flush();
   }
 
@@ -194,6 +213,7 @@ export default function LogApp({ who }) {
 
   function down(e, thread) {
     if (e.button && e.button !== 0) return;
+    trace(`down ${e.pointerType || ''} ${thread.code}`);
     unlock();
     const R = rec.current;
     R.held = false; R.justHeld = false; R.thread = thread;
@@ -203,6 +223,7 @@ export default function LogApp({ who }) {
   }
   async function start(thread) {
     const R = rec.current;
+    trace('hold reached, starting');
     R.held = true; R.t0 = Date.now(); R.chunks = [];
     chirp(true, arcade); buzz(30);
     setLive(thread); setElapsed(0);
@@ -215,14 +236,17 @@ export default function LogApp({ who }) {
       mr.ondataavailable = (ev) => { if (ev.data?.size) R.chunks.push(ev.data); };
       mr.start(250);
       R.mr = mr;
+      trace(`recording ${mr.mimeType || type || '(default type)'}`);
     } catch (err) {
+      trace('mic error: ' + (err?.name || '') + ' ' + (err?.message || err));
       R.held = false; clearInterval(R.tick); setLive(null);
       say(err?.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for this site in Settings, or tap the thread to type.' : 'The microphone could not start. Tap the thread to type instead.');
     }
   }
-  function stop(cancel) {
+  function stop(cancel, why) {
     const R = rec.current;
     clearTimeout(R.hold);
+    if (why) trace(`${why}${R.held ? ' (while recording)' : ''}`);
     if (!R.held) return;
     R.held = false; R.justHeld = true; clearInterval(R.tick);
     const thread = R.thread; const ms = Date.now() - R.t0; const mr = R.mr; R.mr = null;
@@ -230,19 +254,21 @@ export default function LogApp({ who }) {
     chirp(false, arcade); buzz([20, 40, 20]);
     releaseMicLater();
     if (!mr) { if (ms >= 700) say('The microphone wasn’t ready yet (the first time, Safari asks for it). Hold the card again.'); return; }
-    mr.onstop = () => {
+    mr.onstop = async () => {
       const blob = new Blob(R.chunks, { type: mr.mimeType || 'audio/mp4' });
+      trace(`stopped ${ms}ms, ${blob.size} bytes, ${blob.type}${cancel ? ', cancelled' : ''}`);
       if (cancel) return;
       if (ms < 700) { say('Too short. Hold, talk, then let go.'); return; }
       if (!blob.size) { say('No sound was captured. Check that this site may use the microphone, or tap the thread to type.'); return; }
-      queue({ cid: newCid(), type: 'voice', kind: thread.kind, id: thread.id, at: new Date().toISOString(), ms, blob }, thread);
+      let buf; try { buf = await blob.arrayBuffer(); } catch (e) { say('The recording could not be read: ' + (e?.message || e)); return; }
+      queue({ cid: newCid(), type: 'voice', kind: thread.kind, id: thread.id, at: new Date().toISOString(), ms, buf, mime: blob.type }, thread);
     };
     try { mr.stop(); } catch {}
   }
   useEffect(() => {
     // On iPhone a finger that drifts during a long hold makes Safari start scrolling, which cancels the touch
     // (pointercancel). Once recording, scrolling is blocked, and a cancel still saves what was recorded.
-    const up = () => stop(false);
+    const up = (e) => stop(false, e?.type);
     const noScroll = (e) => { if (rec.current.held) e.preventDefault(); };
     window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
     window.addEventListener('touchmove', noScroll, { passive: false });
@@ -322,6 +348,7 @@ export default function LogApp({ who }) {
       </main>
 
       {live && <div id="bar">Recording · {live.name}<small>{fmt(elapsed)} · let go to save</small></div>}
+      {TR.length > 0 && <pre style={{ position: 'fixed', left: 6, right: 6, bottom: 70, zIndex: 8, margin: 0, padding: 8, background: 'rgba(0,0,0,.85)', color: '#7f7', font: '11px/1.35 ui-monospace, monospace', whiteSpace: 'pre-wrap', pointerEvents: 'none' }}>{TR.join('\n')}</pre>}
       {toast && <div className="toast" role="status" onClick={() => setToast('')}>{toast}</div>}
       {waiting > 0 && !sheet && <div className="out">{waiting} waiting to send</div>}
 
