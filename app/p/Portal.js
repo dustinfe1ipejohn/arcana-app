@@ -3,6 +3,7 @@ import { derive, money } from '../../lib/proposalModel.js';
 import { TERMS } from '../../lib/terms.js';
 import PrintButton from './PrintButton.js';
 import ClientCert from './ClientCert.js';
+import PayDeposit from './PayDeposit.js';
 import './portal.css';
 
 const day = (d) => (d ? new Date(d).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: '2-digit', day: '2-digit', year: '2-digit' }) : '');
@@ -120,7 +121,8 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
                 {v.tax > 0 && <><span style={{ color: 'var(--mute)' }}>NYC sales tax</span><span style={{ textAlign: 'right' }}>{money(v.tax)}</span></>}
                 <span style={{ fontWeight: 400 }}>Contract total</span><span style={{ textAlign: 'right', fontWeight: 400 }}>{money(v.total)}</span>
               </div>
-              <span style={{ fontSize: 12, color: 'var(--mute2)', lineHeight: 1.5 }}>Payments go through QuickBooks. Bank transfer (ACH) is the lowest-fee option for both of us.</span>
+              {mode === 'client' && !signed && !data.taxExempt && <ClientCert inline token={meta.token} billTo={meta.billTo} pending={meta.certPending} />}
+              <span style={{ fontSize: 12, color: 'var(--mute2)', lineHeight: 1.5 }}>{signed ? 'Choose how you\'ll pay in the section below.' : 'After you sign, choose how to pay: bank transfer, Zelle, online through QuickBooks, or check.'}</span>
             </section>
           </div>
         </div>
@@ -152,7 +154,6 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
           <div className="tc">{TERMS.map((t) => <p key={t.h}><b>{t.h}</b> {t.t}</p>)}</div>
         </section>
 
-        {mode === 'client' && !signed && !data.taxExempt && <ClientCert token={meta.token} billTo={meta.billTo} pending={meta.certPending} />}
         <section className="pnl" id="sign" aria-label="Authorization">
           {signed ? (
             <div className="abrow">
@@ -185,6 +186,7 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
             </form>
           )}
         </section>
+        {signed && !meta.depositPaid && <PayDeposit data={data} meta={meta} mode={mode} amount={v.payments[0].amount} />}
       </div>
       <footer className="pp-foot noprint">
         {meta.email && <span>This private link was sent to {meta.email}. Please don't forward it.</span>}

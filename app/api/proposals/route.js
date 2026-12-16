@@ -18,7 +18,7 @@ export async function POST(req) {
       // Live site: client links always use app.arcana.work, whatever address the sender is on. Preview: its own address.
       const live = process.env.VERCEL_ENV === 'production' && (process.env.APP_URL || 'https://app.arcana.work');
       const origin = (process.env.APP_ORIGIN || live || new URL(req.url).origin).replace(/\/$/, '');
-      const r = await sendProposal(ref, body.data, origin, who);
+      const r = await sendProposal(ref, body.data, origin, who, { to: body.to, cc: body.cc });
       return Response.json({ ok: true, ...r });
     }
     if (body?.op === 'unsign') return Response.json({ ok: true, ...(await undoSignature(ref, who, body.reason)) });

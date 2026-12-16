@@ -19,7 +19,11 @@ export default async function ProposalPage({ params }) {
   if (!x) notFound();
   const { lead, p } = x;
   // The client's ST-120, if one is on file: uploading one here marks the client exempt and takes the tax off.
-  const client = lead.client_id ? (await query(`select id, st120, tax_exempt from clients where id = $1`, [lead.client_id])).rows[0] : null;
+  const client = lead.client_id ? (await query(`select id, st120, tax_exempt, email from clients where id = $1`, [lead.client_id])).rows[0] : null;
+  // Addresses to offer in Send to / CC: the inquiry's, the client record's and the client's other contacts.
+  const contacts = lead.client_id ? (await query(`select name, email from client_contacts where client_id = $1 and email is not null and email <> '' order by name`, [lead.client_id])).rows : [];
+  const knownEmails = [...new Map([[lead.email, lead.name], [client?.email, 'Client record'], ...contacts.map((c) => [c.email, c.name])]
+    .filter(([e]) => e).map(([e, n]) => [String(e).trim().toLowerCase(), n])).entries()].map(([email, name]) => ({ email, name }));
   const st120 = client?.st120 && /^https?:\/\//.test(client.st120) ? client.st120.split(/[\s,]+/)[0] : null;
   // Everything in the inquiry's Dropbox intake folder (their uploads plus the intake PDF), to open beside the proposal.
   let files = [], filesNote = '';
@@ -30,7 +34,7 @@ export default async function ProposalPage({ params }) {
     catch (e) { filesNote = `Couldn't list the Dropbox files: ${e.message}`; }
   }
   const status = {
-    status: p.status, version: p.version, sentAt: p.sent_at && new Date(p.sent_at).toISOString(), sentTo: p.sent_to, viewedAt: p.viewed_at && new Date(p.viewed_at).toISOString(),
+    status: p.status, version: p.version, sentAt: p.sent_at && new Date(p.sent_at).toISOString(), sentTo: p.sent_to, sentCc: p.sent_cc || '', viewedAt: p.viewed_at && new Date(p.viewed_at).toISOString(),
     signedAt: p.signed_at && new Date(p.signed_at).toISOString(), signedName: p.signed_name, token: p.token,
     approvedBy: p.approved_by, approvedAt: p.approved_at && new Date(p.approved_at).toISOString(), approvedKey: p.approved_key || '',
   };
@@ -43,7 +47,7 @@ export default async function ProposalPage({ params }) {
           name: lead.name, company: lead.company, email: lead.email, phone: lead.phone, stage: stageName(lead.stage), scope: lead.scope,
           project: lead.project_name, address: lead.address, neededBy: lead.needed_by ? (lead.needed_by instanceof Date ? lead.needed_by.toISOString() : String(lead.needed_by)).slice(0, 10) : '',
           clientType: lead.client_type, taxExempt: lead.tax_exempt, source: lead.source, createdAt: lead.created_at ? new Date(lead.created_at).toISOString() : '', owner: lead.owner,
-          dropboxUrl: lead.dropbox_url, clientId: client?.id || null, st120,
+          dropboxUrl: lead.dropbox_url, clientId: client?.id || null, st120, clientEmail: client?.email || '', knownEmails,
         }}
         files={files}
         filesNote={filesNote}

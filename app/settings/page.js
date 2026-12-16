@@ -7,6 +7,7 @@ import { st120Folder } from '../../lib/dropbox.js';
 import { gmailAccount, gmailConfigured, gmailCanRead } from '../../lib/gmail.js';
 import { mailAddress, lastMailRun } from '../../lib/mailin.js';
 import { qboCompany, qboConfigured, qboReady } from '../../lib/qbo.js';
+import { payInfoMeta } from '../../lib/payments.js';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Settings · ARCANA' };
@@ -21,6 +22,7 @@ export default async function Settings({ searchParams }) {
   const mail = await lastMailRun().catch(() => null);
   // "Connected" only when an invoice can actually be made (keys here and a saved QuickBooks sign-in).
   const qbo = (await qboReady().catch(() => false)) ? await qboCompany().catch(() => null) : null;
+  const payinfo = await payInfoMeta().catch(() => null);
   const failed = (await (await import('../../lib/db.js')).query(`select msg_id, error, attempts, at from mail_in where status = 'failed' order by at desc limit 5`).catch(() => ({ rows: [] }))).rows;
   return (
     <>
@@ -72,6 +74,19 @@ export default async function Settings({ searchParams }) {
               <div><a className={`btn ${qbo ? '' : 'solid'}`} href="/api/qbo/connect">{qbo ? 'Reconnect QuickBooks' : 'Connect QuickBooks'}</a></div>
             </>
           )}
+        </section>
+        <section className="box">
+          <div className="meta">Payment info</div>
+          <div style={{ fontSize: 14 }}>
+            The PDF a client gets by email when they choose <b style={{ fontWeight: 500 }}>Bank transfer</b> or <b style={{ fontWeight: 500 }}>Zelle</b> on their signed proposal. It only goes to the email the proposal was sent to, and you both get an alert each time.
+          </div>
+          {payinfo
+            ? <div className="sub" style={{ fontSize: 13 }}>Current file: <a href="/api/settings/payinfo" target="_blank" rel="noreferrer">{payinfo.name}</a> · {Math.round(payinfo.size / 1024)} KB · uploaded {new Date(payinfo.at).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' })} by {payinfo.by}</div>
+            : <div className="msg err" style={{ margin: 0, fontSize: 13 }}>No file yet. Until you upload one, clients who pick bank transfer or Zelle are told to email info@arcana.work.</div>}
+          <form method="post" action="/api/settings/payinfo" encType="multipart/form-data" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <input type="file" name="file" accept="application/pdf,.pdf" required />
+            <button className={`btn ${payinfo ? '' : 'solid'}`}>{payinfo ? 'Replace PDF' : 'Upload PDF'}</button>
+          </form>
         </section>
         <section className="box">
           <div className="meta">Email inquiries</div>
