@@ -18,6 +18,9 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
   const [save, setSave] = useState('saved'); // saved | dirty | saving | error
   const [msg, setMsg] = useState(null); // { kind: ok|err, text, link }
   const [confirmSend, setConfirmSend] = useState(false);
+  // Who gets it: the client record's email wins over the one on the inquiry (it's the one you'd have corrected).
+  const [sendTo, setSendTo] = useState(lead.clientEmail || lead.email || '');
+  const [sendCc, setSendCc] = useState(status.sentCc || '');
   const [busy, setBusy] = useState(false);
   const first = useRef(true);
   const locked = status.status === 'signed';
@@ -46,9 +49,9 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
     return () => clearTimeout(t);
   }, [d]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function post(op) {
+  async function post(op, extra = {}) {
     setSave('saving');
-    const res = await fetch('/api/proposals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: refId, op, data: d }) });
+    const res = await fetch('/api/proposals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: refId, op, data: d, ...extra }) });
     const j = await res.json().catch(() => ({ ok: false, error: 'Something went wrong.' }));
     if (!j.ok) { setSave('error'); setMsg({ kind: 'err', text: j.error }); throw new Error(j.error); }
     setSave('saved');
@@ -65,9 +68,9 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
     if (!confirmSend) { setConfirmSend(true); return; }
     setBusy(true); setConfirmSend(false); setMsg(null);
     try {
-      const j = await post('send');
+      const j = await post('send', { to: sendTo, cc: sendCc });
       setStatus((s) => ({ ...s, status: 'sent', version: j.version, sentAt: new Date().toISOString(), sentTo: j.to }));
-      setMsg({ kind: 'ok', text: j.emailed ? `Proposal V${j.version} emailed to ${j.to}. The card moved to Proposal sent.` : `Proposal V${j.version} is ready. ${j.reason} Copy the link below and send it yourself.`, link: j.link });
+      setMsg({ kind: 'ok', text: j.emailed ? `Proposal V${j.version} emailed to ${j.to}${j.cc ? ` (cc ${j.cc})` : ''}. The card moved to Proposal sent.` : `Proposal V${j.version} is ready. ${j.reason} Copy the link below and send it yourself.`, link: j.link });
     } catch { /* message already shown */ }
     setBusy(false);
   }
@@ -367,11 +370,22 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
             )}
             {!locked && (
               <>
+                <div className="pg-send">
+                  <label className="pg-lbl" htmlFor="g-to">Send to</label>
+                  <input id="g-to" className="fi" type="email" list="g-known" value={sendTo} onChange={(e) => { setSendTo(e.target.value); setConfirmSend(false); }} placeholder="client@email.com" autoComplete="off" />
+                  {lead.clientEmail && lead.email && lead.clientEmail.toLowerCase() !== lead.email.toLowerCase() && (
+                    <span className="sub" style={{ fontSize: 12 }}>From the client record. The inquiry had {lead.email}; sending updates it.</span>
+                  )}
+                  <label className="pg-lbl" htmlFor="g-cc">CC <span className="sub" style={{ textTransform: 'none', letterSpacing: 0 }}>(optional, separate with commas)</span></label>
+                  <input id="g-cc" className="fi" list="g-known" value={sendCc} onChange={(e) => { setSendCc(e.target.value); setConfirmSend(false); }} placeholder="pm@company.com, owner@company.com" autoComplete="off" />
+                  <datalist id="g-known">{(lead.knownEmails || []).map((k) => <option key={k.email} value={k.email}>{k.name}</option>)}</datalist>
+                  <span className="sub" style={{ fontSize: 12 }}>CC'd people also get the deposit invoice and any payment details.</span>
+                </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 8 }}>
                   <button type="button" className="btn" style={{ justifyContent: 'center' }} disabled={save === 'saving'} onClick={saveNow}>{save === 'saving' ? 'Saving…' : justSaved ? 'Saved ✓' : 'Save'}</button>
                   <button type="button" className={`btn ${ready && approvedNow && !busy ? 'solid' : 'off'}`} disabled={!ready || !approvedNow || busy} onClick={send} style={{ justifyContent: 'center' }}
                     title={!ready ? 'Answer the open items first' : !approvedNow ? `Needs ${other}'s approval` : ''}>
-                    {busy ? 'Sending…' : confirmSend ? `Press again to send to ${lead.email || 'the client'}` : status.version ? `Send V${status.version + 1}` : 'Send'}
+                    {busy ? 'Sending…' : confirmSend ? `Press again to send to ${sendTo || 'the client'}${sendCc.trim() ? ` + cc` : ''}` : status.version ? `Send V${status.version + 1}` : 'Send'}
                   </button>
                 </div>
                 {(!ready || !approvedNow) && <span className="sub" style={{ fontSize: 12 }}>{!ready ? 'Send unlocks once the open items above are answered' : `Send unlocks once ${other} approves`}.</span>}

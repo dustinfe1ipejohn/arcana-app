@@ -249,3 +249,5 @@
 .pg-colh span { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--mute); }
 .pg-hrow { display: grid; grid-template-columns: minmax(0, 1fr) 70px 34px; gap: 6px; align-items: center; }
 .pg-hrow .fi { height: 32px; font-size: 13px; }
+.pg-send { display: flex; flex-direction: column; gap: 6px; margin-bottom: 4px; }
+.pg-send .fi { width: 100%; box-sizing: border-box; }
