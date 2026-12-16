@@ -15,7 +15,7 @@ html:has(.ql), html:has(.ql) body { background: #000; }
 .ql .p .t { font: 800 22px/1.15 Archivo, sans-serif; }
 .ql .p .cl { font-size: 15px; opacity: .95; }
 .ql .p .code { font-size: 13px; opacity: .8; letter-spacing: .02em; }
-.ql .p .ct { position: absolute; top: 12px; right: 14px; font-size: 13px; background: rgba(0,0,0,.28); border-radius: 99px; padding: 1px 9px; }
+.ql .p .qn { position: absolute; top: 12px; right: 14px; font-size: 13px; background: rgba(0,0,0,.28); border-radius: 99px; padding: 1px 9px; }
 .ql .p.live { transform: scale(.97); outline: 4px solid var(--ink); outline-offset: 2px; animation: ql-hit .18s steps(2) infinite; }
 .ql .p:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 @keyframes ql-hit { 50% { filter: brightness(1.45); } }
@@ -95,7 +95,7 @@ html:has(.ql), html:has(.ql) body { background: #000; }
 .arcade .p { border-radius: 0; border: 4px solid #fff; box-shadow: 6px 6px 0 #000, inset 0 -8px 0 rgba(0,0,0,.25); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%); }
 .arcade .p .t { font: 400 16px/1.4 'Press Start 2P', monospace; text-transform: uppercase; text-shadow: 3px 3px 0 #000; margin-bottom: 4px; }
 .arcade .p .cl, .arcade .p .code { text-shadow: 2px 2px 0 rgba(0,0,0,.6); }
-.arcade .p .ct { border-radius: 0; background: #000; color: var(--y); font: 400 10px/1.8 'Press Start 2P', monospace; padding: 0 7px; }
+.arcade .p .qn { border-radius: 0; background: #000; color: var(--y); font: 400 10px/1.8 'Press Start 2P', monospace; padding: 0 7px; }
 .arcade .p.live { outline: 4px solid var(--y); outline-offset: 0; }
 .arcade .add, .arcade .chip, .arcade .feed li, .arcade .quote, .arcade textarea, .arcade input, .arcade .wk, .arcade .tg, .arcade .pane { border-radius: 0; }
 .arcade #bar { font: 400 11px/1.8 'Press Start 2P', monospace; text-transform: uppercase; border-top: 4px solid #fff; }

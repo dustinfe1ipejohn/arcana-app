@@ -333,7 +333,7 @@ export default function LogApp({ who }) {
           {shown.map((x) => (
             <button key={`${x.kind}:${x.id}`} className={`p${live && live.kind === x.kind && live.id === x.id ? ' live' : ''}`} style={{ background: colorOf(x.kind, x.id) }}
               onPointerDown={(e) => down(e, x)} onClick={() => tap(x)} onContextMenu={(e) => e.preventDefault()}>
-              {x.n ? <span className="ct">{x.n}</span> : null}
+              {x.n ? <span className="qn">{x.n}</span> : null}
               <span className="t">{x.name}</span>
               <span className="cl">{x.client || (x.kind === 'shop' ? 'Arcana' : '')}{x.phone && x.kind === 'inquiry' ? ` · ${x.phone}` : ''}</span>
               <span className="code">{x.code}</span>
