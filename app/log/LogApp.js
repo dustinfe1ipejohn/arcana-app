@@ -377,11 +377,12 @@ export default function LogApp({ who }) {
             );
           })}
         </div>
-        <p className="hint">{cat === 'photos' ? 'Pick the kind of photos, then the job.' : 'Tap to type. Hold to talk: chirp, talk, let go, chirp.'}</p>
+        <p className="hint">{cat === 'photos' ? 'Tap a job for photos. Hold it to talk.' : 'Tap to type. Hold to talk: chirp, talk, let go, chirp.'}</p>
         {loadErr && <p className="err">{loadErr}</p>}
         {!data && !loadErr && <p className="empty">Loading…</p>}
         {cat === 'photos' && data && (
-          <PhotosTab threads={threads} notes={data.notes} colorOf={colorOf} onPick={(thread, pk) => setSheet({ type: 'photo', thread, pk })} />
+          <PhotosTab threads={threads} notes={data.notes} photos={data.photos} colorOf={colorOf} live={live} onDown={down}
+            onPick={(thread) => { const R = rec.current; if (R.held || R.justHeld) { R.justHeld = false; return; } clearTimeout(R.hold); setSheet({ type: 'pkind', thread }); }} />
         )}
         {cat !== 'photos' && <div className="list">
           {shown.map((x) => (
@@ -414,6 +415,10 @@ export default function LogApp({ who }) {
       {sheet?.type === 'type' && (
         <TypeSheet sheet={sheet} onCancel={() => setSheet(null)}
           onSave={(text) => { const t = sheet.thread; if (!text.trim()) return setSheet(null); queue({ cid: newCid(), type: 'text', kind: t.kind, id: t.id, at: new Date().toISOString(), text }, t); }} />
+      )}
+      {sheet?.type === 'pkind' && (
+        <KindSheet thread={sheet.thread} color={colorOf(sheet.thread.kind, sheet.thread.id)} onCancel={() => setSheet(null)}
+          onPick={(pk) => setSheet({ type: 'photo', thread: sheet.thread, pk })} />
       )}
       {sheet?.type === 'photo' && (
         <PhotoSheet thread={sheet.thread} pk={sheet.pk} arcade={arcade} color={colorOf(sheet.thread.kind, sheet.thread.id)} say={say}
@@ -635,29 +640,50 @@ function AddSheet({ kind, post, onClose, onAdded }) {
   );
 }
 
-function PhotosTab({ threads, notes, colorOf, onPick }) {
-  const [pk, setPk] = useState('progress');
-  useEffect(() => { setPk(lsGet('qlog.pk', 'progress')); }, []);
+// Photos tab: the same big job cards as Projects (open projects first, then proposals). Tap a card: it asks
+// what kind of photos, then opens the camera sheet. Hold a card: a voice note on that job, as on Projects.
+function PhotosTab({ threads, notes, photos, colorOf, live, onDown, onPick }) {
   const last = new Map();
   for (const n of notes || []) { const k = `${n.kind}:${n.tid}`; const t = new Date(n.at).getTime(); if (!last.has(k) || last.get(k) < t) last.set(k, t); }
+  const count = new Map();
+  const noteOf = new Map((notes || []).map((n) => [n.cid, n]));
+  for (const p of photos || []) { const n = noteOf.get(p.note_cid); if (n) { const k = `${n.kind}:${n.tid}`; count.set(k, (count.get(k) || 0) + 1); } }
   const order = (kind) => threads.filter((x) => x.kind === kind).map((x, i) => ({ x, i, l: Math.max(x.last ? new Date(x.last).getTime() : 0, last.get(`${x.kind}:${x.id}`) || 0) }))
     .sort((a, b) => b.l - a.l || a.i - b.i).map((o) => o.x);
-  const row = (x) => (
-    <button key={`${x.kind}:${x.id}`} className="pr" style={{ '--c': colorOf(x.kind, x.id) }} onClick={() => onPick(x, pk)}>
-      <span className="t">{x.name}</span><span className="code">{x.client ? `${x.client} · ` : ''}{x.code}</span>
-    </button>
-  );
+  const card = (x) => {
+    const n = count.get(`${x.kind}:${x.id}`);
+    return (
+      <button key={`${x.kind}:${x.id}`} className={`p${live && live.kind === x.kind && live.id === x.id ? ' live' : ''}`} style={{ background: colorOf(x.kind, x.id) }}
+        onPointerDown={(e) => onDown(e, x)} onClick={() => onPick(x)} onContextMenu={(e) => e.preventDefault()}>
+        {n ? <span className="qn">{n}</span> : null}
+        <span className="t">{x.name}</span>
+        <span className="cl">{x.client || ''}</span>
+        <span className="code">{x.code}</span>
+      </button>
+    );
+  };
+  const props = order('inquiry');
   return (
-    <div>
-      <div className="kinds">
-        {PKINDS.map((k) => (
-          <button key={k.k} className={`tg${pk === k.k ? ' on' : ''}`} onClick={() => { setPk(k.k); lsSet('qlog.pk', k.k); }}>{k.n}<small>{k.d}</small></button>
-        ))}
+    <div className="list">
+      {order('project').map(card)}
+      {props.length ? <p className="lbl">Proposals · site photos before the job is signed</p> : null}
+      {props.map(card)}
+    </div>
+  );
+}
+
+// The pop-up after tapping a job on the Photos tab: what kind of photos.
+function KindSheet({ thread, color, onPick, onCancel }) {
+  return (
+    <div className="sheet" onClick={(e) => e.target === e.currentTarget && onCancel()}>
+      <div className="pane">
+        <h3>What kind of photos?</h3>
+        <div className="meta" style={{ marginBottom: 12 }}><span className="dot" style={{ background: color }} /><b>{thread.name}</b>{thread.code}</div>
+        <div className="kindpick">
+          {PKINDS.map((k) => <button key={k.k} className="tg" onClick={() => onPick(k.k)}>{k.n}<small>{k.d}</small></button>)}
+        </div>
+        <div className="row"><button className="btn" onClick={onCancel}>Cancel</button></div>
       </div>
-      <p className="lbl">Projects</p>
-      <div className="plist">{order('project').map(row)}</div>
-      <p className="lbl">Proposals</p>
-      <div className="plist">{order('inquiry').map(row)}</div>
     </div>
   );
 }
