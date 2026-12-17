@@ -13,7 +13,7 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-US', { timeZone: 'Americ
 import QuestionGrid from '../../QuestionGrid.js';
 import CertBox from './CertBox.js';
 
-export default function Generator({ refId, lead, files = [], filesNote = '', initial, status: initialStatus, preview, dropbox = false, me, partners = ['Dustin', 'Jack'] }) {
+export default function Generator({ refId, lead, files = [], filesNote = '', initial, status: initialStatus, preview, dropbox = false, me, partners = ['Dustin', 'Jack'], sender = null }) {
   const [d, setD] = useState(() => ({ ...initial, checks: normalizeChecks(initial.checks || {}) }));
   const [status, setStatus] = useState(initialStatus);
   const [save, setSave] = useState('saved'); // saved | dirty | saving | error
@@ -72,7 +72,7 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
       const j = await post('send', { to: sendTo, cc: sendCc });
       setSubmitOpen(false);
       setStatus((s) => ({ ...s, status: 'sent', version: j.version, sentAt: new Date().toISOString(), sentTo: j.to }));
-      setMsg({ kind: 'ok', text: j.emailed ? `Proposal V${j.version} emailed to ${j.to}${j.cc ? ` (cc ${j.cc})` : ''}. The card moved to Proposal sent.` : `Proposal V${j.version} is ready. ${j.reason} Copy the link below and send it yourself.`, link: j.link });
+      setMsg({ kind: 'ok', text: j.emailed ? `Proposal V${j.version} emailed${j.from ? ` from ${j.from}` : ''} to ${j.to}${j.cc ? ` (cc ${j.cc})` : ''}. The card moved to Proposal sent.` : `Proposal V${j.version} is ready. ${j.reason} Copy the link below and send it yourself.`, link: j.link });
     } catch { /* message already shown */ }
     setBusy(false);
   }
@@ -429,6 +429,11 @@ export default function Generator({ refId, lead, files = [], filesNote = '', ini
                     <div className="sb-body">
                       <div className="sb-t">Send</div>
                       <div className="pg-send" style={{ margin: 0 }}>
+                        <div className="sub" style={{ fontSize: 12.5 }}>
+                          {sender?.account
+                            ? <>Sends from <b style={{ fontWeight: 500, color: 'var(--ink, #231F20)' }}>{sender.account}</b>{sender.personal ? '' : <> (the shared account). <a href="/settings">Connect your own Gmail</a> to send as you.</>}</>
+                            : <>Gmail isn't connected, so you'll get a link to send yourself.</>}
+                        </div>
                         <label className="pg-lbl" htmlFor="g-to">Send to</label>
                         <input id="g-to" className="fi" type="email" list="g-known" value={sendTo} onChange={(e) => setSendTo(e.target.value)} placeholder="client@email.com" autoComplete="off" />
                         {lead.clientEmail && lead.email && lead.clientEmail.toLowerCase() !== lead.email.toLowerCase() && (

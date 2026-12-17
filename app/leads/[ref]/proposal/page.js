@@ -3,6 +3,7 @@ import { requireUser, people } from '../../../../lib/auth.js';
 import { stageName } from '../../../../lib/leads.js';
 import { proposalFor, isPreview } from '../../../../lib/proposals.js';
 import { dropboxReady, listIntake } from '../../../../lib/dropbox.js';
+import { senderFor, gmailConfigured } from '../../../../lib/gmail.js';
 import { query } from '../../../../lib/db.js';
 import Nav from '../../../Nav.js';
 import Generator from './Generator.js';
@@ -57,6 +58,7 @@ export default async function ProposalPage({ params }) {
         dropbox={await dropboxReady()}
         me={who}
         partners={people()}
+        sender={gmailConfigured() ? await senderFor(who).catch(() => null) : null}
       />
     </>
   );

@@ -4,7 +4,7 @@ import Nav from '../Nav.js';
 import Msg from '../Msg.js';
 import { mondayConfigured, lastST120Report } from '../../lib/monday.js';
 import { st120Folder } from '../../lib/dropbox.js';
-import { gmailAccount, gmailConfigured, gmailCanRead } from '../../lib/gmail.js';
+import { gmailAccount, gmailConfigured, gmailCanRead, personalGmail } from '../../lib/gmail.js';
 import { mailAddress, lastMailRun } from '../../lib/mailin.js';
 import { qboCompany, qboConfigured, qboReady } from '../../lib/qbo.js';
 import { payInfoMeta } from '../../lib/payments.js';
@@ -18,6 +18,7 @@ export default async function Settings({ searchParams }) {
   const account = await dropboxAccount();
   const rep = await lastST120Report();
   const gmail = await gmailAccount().catch(() => null);
+  const mine = await personalGmail(who).catch(() => null);
   const canRead = await gmailCanRead().catch(() => false);
   const mail = await lastMailRun().catch(() => null);
   // "Connected" only when an invoice can actually be made (keys here and a saved QuickBooks sign-in).
@@ -60,6 +61,20 @@ export default async function Settings({ searchParams }) {
             </>
           )}
         </section>
+        {gmailConfigured() && (
+          <section className="box">
+            <div className="meta">Your Gmail · {who}</div>
+            <div style={{ fontSize: 14 }}>
+              {mine
+                ? <>Proposals you send go out from <b style={{ fontWeight: 500 }}>{mine}</b>, signed with your name, and the client's replies come back to you. Inquiry alerts still use the shared account.</>
+                : <>Not connected. Proposals you send go out from the shared account{gmail ? <> (<b style={{ fontWeight: 500 }}>{gmail}</b>)</> : ''}. Connect your own Gmail to send them as you.</>}
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <a className={`btn ${mine ? '' : 'solid'}`} href="/api/gmail/connect?me=1">{mine ? 'Reconnect your Gmail' : 'Connect your Gmail'}</a>
+              {mine && <form action="/api/gmail/disconnect" method="post"><button className="btn">Disconnect</button></form>}
+            </div>
+          </section>
+        )}
         <section className="box">
           <div className="meta">QuickBooks</div>
           {!qboConfigured() ? (
