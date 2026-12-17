@@ -156,6 +156,8 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
           </div>
         </section>
 
+        {meta?.photos?.length > 0 && <Progress photos={meta.photos} token={meta.token} />}
+
         <section className="pnl terms" id="terms" aria-label="Terms and conditions">
           <div className="ph"><h2>Terms and conditions</h2><span style={{ fontSize: 12, color: 'var(--mute2)' }}>Page 2 of 2 · part of the agreement you sign below</span></div>
           <div className="tc">{TERMS.map((t) => <p key={t.h}><b>{t.h}</b> {t.t}</p>)}</div>
@@ -201,5 +203,32 @@ export default function Portal({ data, meta, mode = 'client', msg }) {
         <span>Questions? <a href="mailto:info@arcana.work">info@arcana.work</a></span>
       </footer>
     </div>
+  );
+}
+
+// Photos the shop marked "show to client" in the quick log, newest day first.
+function Progress({ photos, token }) {
+  const days = [];
+  for (const p of photos) {
+    const d = new Date(p.at).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' });
+    let g = days.find((x) => x.d === d); if (!g) days.push(g = { d, list: [] }); g.list.push(p);
+  }
+  const src = (p, full) => `/p/${token}/photo/${p.id}${full ? '?full=1' : ''}`;
+  return (
+    <section className="pnl" id="progress" aria-label="Progress photos">
+      <div className="ph"><h2>Progress</h2><span style={{ fontSize: 12, color: 'var(--mute2)' }}>{photos.length} photo{photos.length === 1 ? '' : 's'} from the shop · tap one to see it full size</span></div>
+      {days.map((g) => (
+        <div key={g.d} style={{ marginTop: 12 }}>
+          <div style={{ fontSize: 13, color: 'var(--mute2)', marginBottom: 6 }}>{g.d}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 8 }}>
+            {g.list.map((p) => (
+              <a key={p.id} href={src(p, true)} target="_blank" rel="noreferrer" style={{ display: 'block', aspectRatio: '1', overflow: 'hidden', borderRadius: 6, background: '#eee' }}>
+                <img src={src(p)} alt={`${p.kind} photo`} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              </a>
+            ))}
+          </div>
+        </div>
+      ))}
+    </section>
   );
 }

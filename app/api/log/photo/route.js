@@ -28,6 +28,7 @@ export async function POST(req) {
     const r = await savePhoto({
       who, kind: String(f.get('kind')), id: Number(f.get('id')), cid: String(f.get('cid') || '') || null, noteCid: String(f.get('noteCid') || '') || null,
       at: String(f.get('at') || ''), photoKind: String(f.get('photoKind') || ''), w: f.get('w'), h: f.get('h'),
+      shared: f.get('shared') === '1' ? true : f.get('shared') === '0' ? false : undefined,
       buf: Buffer.from(await img.arrayBuffer()), thumb: th && typeof th !== 'string' ? Buffer.from(await th.arrayBuffer()) : null,
     });
     return Response.json({ photo: r });

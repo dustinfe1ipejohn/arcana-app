@@ -151,6 +151,7 @@ export default function LogApp({ who }) {
             fd.append('image', new Blob([it.buf], { type: 'image/jpeg' }), 'photo.jpg');
             if (it.tbuf) fd.append('thumb', new Blob([it.tbuf], { type: 'image/jpeg' }), 'thumb.jpg');
             for (const k of ['kind', 'id', 'cid', 'noteCid', 'at', 'photoKind', 'w', 'h']) fd.append(k, String(it[k] ?? ''));
+            if (typeof it.shared === 'boolean') fd.append('shared', it.shared ? '1' : '0');
             r = await fetch('/api/log/photo', { method: 'POST', body: fd });
           } else {
             r = await fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'note', kind: it.kind, id: it.id, cid: it.cid, at: it.at, text: it.text, tags: it.tags, photoKind: it.photoKind }) });
@@ -162,7 +163,7 @@ export default function LogApp({ who }) {
         if (r.ok && j.note) { await outDel(it.cid); merge(j.note); }
         else if (r.ok && j.photo) {
           await outDel(it.cid);
-          setData((d) => d && { ...d, photos: [...(d.photos || []).filter((p) => p.id !== j.photo.id), { id: j.photo.id, note_cid: it.noteCid, photo_kind: it.photoKind, saved: true }] });
+          setData((d) => d && { ...d, photos: [...(d.photos || []).filter((p) => p.id !== j.photo.id), { id: j.photo.id, note_cid: it.noteCid, photo_kind: it.photoKind, shared: it.shared ?? it.photoKind === 'progress', saved: true }] });
         }
         else if (r.status === 400) { await outDel(it.cid); say(j.error || 'A note could not be saved.'); }
         else break; // server trouble: keep it and try later
@@ -195,7 +196,7 @@ export default function LogApp({ who }) {
   async function enqueue(item) { await outPut(item); setWaiting((w) => w + 1); }
 
   // Photos tab: one note (typed, spoken or empty) plus its photos, all tied together by the note's id.
-  async function savePhotos({ thread, pk, files, text, voice }) {
+  async function savePhotos({ thread, pk, files, text, voice, shared }) {
     const noteCid = newCid(); const t0 = Date.now();
     const base = { kind: thread.kind, id: thread.id, photoKind: pk };
     if (voice) await enqueue({ ...base, cid: noteCid, type: 'voice', at: new Date(t0).toISOString(), ms: voice.ms, buf: voice.buf, mime: voice.mime });
@@ -204,7 +205,7 @@ export default function LogApp({ who }) {
     for (const f of files) {
       try {
         const full = await shrink(f, 2400, 0.85); const th = await shrink(f, 480, 0.7);
-        await enqueue({ ...base, cid: newCid(), type: 'photo', noteCid, at: new Date(t0 + 1 + n).toISOString(), buf: full.buf, tbuf: th.buf, w: full.w, h: full.h });
+        await enqueue({ ...base, cid: newCid(), type: 'photo', noteCid, shared: thread.kind === 'project' ? !!shared : false, at: new Date(t0 + 1 + n).toISOString(), buf: full.buf, tbuf: th.buf, w: full.w, h: full.h });
         n++;
       } catch (e) { say(`One photo could not be read (${e?.message || e}).`); }
     }
@@ -435,6 +436,7 @@ export default function LogApp({ who }) {
         <LogSheet data={data} filt={sheet.filt} colorOf={colorOf} onFilt={(f) => setSheet({ ...sheet, filt: f })} onClose={() => setSheet(null)}
           onWeek={() => setSheet({ type: 'week' })}
           onEdit={(n) => { tagRef.current = { ...n }; setSheet({ type: 'tag', note: { ...n } }); }}
+          onShare={async (n, on) => { const j = await post({ op: 'share', noteCid: n.cid, shared: on }); if (j.ok) setData((d) => ({ ...d, photos: d.photos.map((p) => (p.note_cid === n.cid ? { ...p, shared: on } : p)) })); }}
           onDelete={async (n) => { const j = await post({ op: 'delete', id: n.id }); if (j.ok) { setData((d) => ({ ...d, notes: d.notes.filter((x) => x.id !== n.id) })); load(); } }} />
       )}
       {sheet?.type === 'week' && <WeekSheet data={data} colorOf={colorOf} onClose={() => setSheet({ type: 'log', filt: '' })} />}
@@ -534,7 +536,7 @@ function Thumbs({ list }) {
   ))}</div>;
 }
 
-function LogSheet({ data, filt, colorOf, onFilt, onClose, onWeek, onEdit, onDelete }) {
+function LogSheet({ data, filt, colorOf, onFilt, onClose, onWeek, onEdit, onDelete, onShare }) {
   const [sure, setSure] = useState(null);
   const notes = data?.notes || [];
   const fl = [{ n: 'All', v: '' }, ...TABS.map((t) => ({ n: t.n, v: t.k === 'photos' ? 'photos' : 'k:' + t.k })), { n: 'Date?', v: 'ask' }, { n: 'Waiting', v: 'wait' },
@@ -554,6 +556,8 @@ function LogSheet({ data, filt, colorOf, onFilt, onClose, onWeek, onEdit, onDele
               {n.photo_kind && <span className="pill v">{photosOf(data, n).length || ''} {PWORD[n.photo_kind]} photo{photosOf(data, n).length === 1 ? '' : 's'}</span>}
               {(n.body || !n.photo_kind) && <p>{n.body || (n.status === 'failed' ? `Transcript failed: ${n.error || ''}. The audio is kept.` : 'Waiting for the transcript…')}</p>}
               <Thumbs list={photosOf(data, n)} />
+              {n.kind === 'project' && photosOf(data, n).length > 0 && (() => { const on = photosOf(data, n).every((p) => p.shared); return (
+                <button className={`pill${on ? ' v' : ''}`} onClick={() => onShare(n, !on)}>{on ? 'Shown to client · tap to hide' : 'Not shown to client · tap to show'}</button>); })()}
               {datePill(n)}{(n.tags || []).map((g) => <span key={g} className="pill">{g}</span>)}
               <button className="pill" onClick={() => onEdit(n)}>{n.tags?.length ? 'Edit tags' : '+ Tag'}</button>
             </li>
@@ -690,6 +694,7 @@ function KindSheet({ thread, color, onPick, onCancel }) {
 
 function PhotoSheet({ thread, pk, arcade, color, say, onCancel, onSave }) {
   const [files, setFiles] = useState([]);
+  const [shared, setShared] = useState(pk === 'progress' && thread.kind === 'project');
   const [text, setText] = useState('');
   const [voice, setVoice] = useState(null);
   const [rec, setRec] = useState(null);       // start time while recording
@@ -742,8 +747,12 @@ function PhotoSheet({ thread, pk, arcade, color, say, onCancel, onSave }) {
               onContextMenu={(e) => e.preventDefault()}>{rec ? 'Recording… let go to stop' : 'Or hold here and talk'}</button>
           </>
         )}
+        {thread.kind === 'project' && files.length > 0 && (
+          <label className="share"><input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />
+            <span><b>Show to client</b><small>On their portal page, photos and dates only. Your note stays in the shop.</small></span></label>
+        )}
         <div className="row">
-          <button className="btn go" disabled={busy || (!files.length && !text.trim() && !voice)} onClick={async () => { setBusy(true); await onSave({ files, text: text.trim(), voice }); }}>
+          <button className="btn go" disabled={busy || (!files.length && !text.trim() && !voice)} onClick={async () => { setBusy(true); await onSave({ files, text: text.trim(), voice, shared }); }}>
             {busy ? 'Preparing…' : `Save${files.length ? ` ${files.length} photo${files.length === 1 ? '' : 's'}` : ''}`}
           </button>
         </div>

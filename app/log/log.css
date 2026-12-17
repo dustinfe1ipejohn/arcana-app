@@ -84,6 +84,10 @@ html:has(.ql), html:has(.ql) body { background: #000; }
 .ql .wk summary { cursor: pointer; color: var(--mute); font-size: 13px; margin-top: 10px; min-height: 32px; }
 
 /* photos tab */
+.ql .share { display: flex; gap: 12px; align-items: flex-start; margin: 14px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.ql .share input { width: 24px; height: 24px; margin: 2px 0 0; flex: none; accent-color: var(--acc); }
+.ql .share small { display: block; color: var(--mute); font-size: 13px; }
+.arcade .share { border-radius: 0; }
 .ql .kindpick { display: flex; flex-direction: column; gap: 10px; }
 .ql .kindpick .tg { min-height: 76px; font-size: 20px; }
 .arcade .kindpick .tg { font: 400 14px/1.6 'Press Start 2P', monospace; }

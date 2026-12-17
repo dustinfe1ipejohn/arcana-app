@@ -1,5 +1,5 @@
 import { currentUser, linkKey } from '../../../lib/auth.js';
-import { logData, saveText, updateNote, deleteNote, addShopThread, finishShopThread, addInquiry, LogError } from '../../../lib/log.js';
+import { logData, saveText, updateNote, deleteNote, addShopThread, finishShopThread, addInquiry, sharePhotos, LogError } from '../../../lib/log.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,6 +24,7 @@ export async function POST(req) {
       case 'note': return Response.json({ note: await saveText({ who, kind: b.kind, id: Number(b.id), cid: b.cid, at: b.at, text: b.text, tags: b.tags, photoKind: b.photoKind }) });
       case 'update': return Response.json({ note: await updateNote(Number(b.id), who, { tags: b.tags, date: b.date }) });
       case 'delete': await deleteNote(Number(b.id)); return Response.json({ ok: true });
+      case 'share': await sharePhotos(b.noteCid, !!b.shared); return Response.json({ ok: true });
       case 'shop': return Response.json({ thread: await addShopThread(b.title, who) });
       case 'shopDone': await finishShopThread(Number(b.id)); return Response.json({ ok: true });
       case 'inquiry': {
