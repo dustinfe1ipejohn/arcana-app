@@ -6,10 +6,30 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const TABS = [
   { k: 'project', n: 'Projects', fam: [150, 58] },
+  { k: 'photos', n: 'Photos', fam: [330, 62] },
   { k: 'inquiry', n: 'Proposals', fam: [32, 85] },
   { k: 'shop', n: 'Shop & admin', fam: [205, 55] },
 ];
+const PKINDS = [
+  { k: 'site', n: 'Site', d: 'measure, conditions' },
+  { k: 'sample', n: 'Sample', d: 'finishes, materials' },
+  { k: 'progress', n: 'Progress', d: 'in the shop, on site' },
+];
+const PWORD = { site: 'site', sample: 'sample', progress: 'progress' };
 const HOLD_MS = 400;
+
+// Phone photos are shrunk before sending: a full copy for Dropbox (long side 2400 px) and a small preview.
+async function shrink(file, max, q) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', q));
+    return { buf: await blob.arrayBuffer(), w: c.width, h: c.height };
+  } finally { URL.revokeObjectURL(url); }
+}
 const MAX_MS = 60000;
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -124,15 +144,26 @@ export default function LogApp({ who }) {
             fd.append('audio', it.blob || new Blob([it.buf], { type: it.mime || 'audio/mp4' }), 'note'); fd.append('kind', it.kind); fd.append('id', String(it.id)); fd.append('cid', it.cid);
             fd.append('at', it.at); fd.append('ms', String(it.ms || ''));
             if (it.tags) fd.append('tags', JSON.stringify(it.tags));
+            if (it.photoKind) fd.append('photoKind', it.photoKind);
             r = await fetch('/api/log/voice', { method: 'POST', body: fd });
+          } else if (it.type === 'photo') {
+            const fd = new FormData();
+            fd.append('image', new Blob([it.buf], { type: 'image/jpeg' }), 'photo.jpg');
+            if (it.tbuf) fd.append('thumb', new Blob([it.tbuf], { type: 'image/jpeg' }), 'thumb.jpg');
+            for (const k of ['kind', 'id', 'cid', 'noteCid', 'at', 'photoKind', 'w', 'h']) fd.append(k, String(it[k] ?? ''));
+            r = await fetch('/api/log/photo', { method: 'POST', body: fd });
           } else {
-            r = await fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'note', kind: it.kind, id: it.id, cid: it.cid, at: it.at, text: it.text, tags: it.tags }) });
+            r = await fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'note', kind: it.kind, id: it.id, cid: it.cid, at: it.at, text: it.text, tags: it.tags, photoKind: it.photoKind }) });
           }
           j = await r.json().catch(() => ({}));
         } catch (e) { trace('send failed: ' + (e?.message || e)); break; } // no signal: try again later
         trace(`sent ${it.type}: ${r.status} ${j.error || ''}`);
         if (r.status === 401) { say('Signed out. Reload to sign in; your notes are kept on this phone.'); break; }
         if (r.ok && j.note) { await outDel(it.cid); merge(j.note); }
+        else if (r.ok && j.photo) {
+          await outDel(it.cid);
+          setData((d) => d && { ...d, photos: [...(d.photos || []).filter((p) => p.id !== j.photo.id), { id: j.photo.id, note_cid: it.noteCid, photo_kind: it.photoKind, saved: true }] });
+        }
         else if (r.status === 400) { await outDel(it.cid); say(j.error || 'A note could not be saved.'); }
         else break; // server trouble: keep it and try later
       }
@@ -159,6 +190,26 @@ export default function LogApp({ who }) {
       if (!r.ok) { say(j.error || 'That did not save.'); return {}; }
       return j;
     } catch { say('No signal. Try again in a moment.'); return {}; }
+  }
+
+  async function enqueue(item) { await outPut(item); setWaiting((w) => w + 1); }
+
+  // Photos tab: one note (typed, spoken or empty) plus its photos, all tied together by the note's id.
+  async function savePhotos({ thread, pk, files, text, voice }) {
+    const noteCid = newCid(); const t0 = Date.now();
+    const base = { kind: thread.kind, id: thread.id, photoKind: pk };
+    if (voice) await enqueue({ ...base, cid: noteCid, type: 'voice', at: new Date(t0).toISOString(), ms: voice.ms, buf: voice.buf, mime: voice.mime });
+    else await enqueue({ ...base, cid: noteCid, type: 'text', at: new Date(t0).toISOString(), text: text || '' });
+    let n = 0;
+    for (const f of files) {
+      try {
+        const full = await shrink(f, 2400, 0.85); const th = await shrink(f, 480, 0.7);
+        await enqueue({ ...base, cid: newCid(), type: 'photo', noteCid, at: new Date(t0 + 1 + n).toISOString(), buf: full.buf, tbuf: th.buf, w: full.w, h: full.h });
+        n++;
+      } catch (e) { say(`One photo could not be read (${e?.message || e}).`); }
+    }
+    say(`Saving ${n} ${PWORD[pk]} photo${n === 1 ? '' : 's'} to ${thread.name}…`);
+    flush();
   }
 
   async function queue(item, thread) {
@@ -326,10 +377,13 @@ export default function LogApp({ who }) {
             );
           })}
         </div>
-        <p className="hint">Tap to type. Hold to talk: chirp, talk, let go, chirp.</p>
+        <p className="hint">{cat === 'photos' ? 'Pick the kind of photos, then the job.' : 'Tap to type. Hold to talk: chirp, talk, let go, chirp.'}</p>
         {loadErr && <p className="err">{loadErr}</p>}
         {!data && !loadErr && <p className="empty">Loading…</p>}
-        <div className="list">
+        {cat === 'photos' && data && (
+          <PhotosTab threads={threads} notes={data.notes} colorOf={colorOf} onPick={(thread, pk) => setSheet({ type: 'photo', thread, pk })} />
+        )}
+        {cat !== 'photos' && <div className="list">
           {shown.map((x) => (
             <button key={`${x.kind}:${x.id}`} className={`p${live && live.kind === x.kind && live.id === x.id ? ' live' : ''}`} style={{ background: colorOf(x.kind, x.id) }}
               onPointerDown={(e) => down(e, x)} onClick={() => tap(x)} onContextMenu={(e) => e.preventDefault()}>
@@ -343,7 +397,7 @@ export default function LogApp({ who }) {
           {data && cat !== 'project' && (
             <button className="add" onClick={() => setSheet({ type: 'add', kind: cat })}>{cat === 'shop' ? '+ New shop or admin item' : '+ New inquiry'}</button>
           )}
-        </div>
+        </div>}
         {data?.myLink && <p className="note"><button className="pill" onClick={async () => {
           const url = location.origin + (location.host.startsWith('log.') ? '' : '/log') + data.myLink;
           try { await navigator.clipboard.writeText(url); say('Your one-tap link is copied. Open it once on a phone, or set it as the Action Button’s address. Keep it to yourself.'); }
@@ -360,6 +414,10 @@ export default function LogApp({ who }) {
       {sheet?.type === 'type' && (
         <TypeSheet sheet={sheet} onCancel={() => setSheet(null)}
           onSave={(text) => { const t = sheet.thread; if (!text.trim()) return setSheet(null); queue({ cid: newCid(), type: 'text', kind: t.kind, id: t.id, at: new Date().toISOString(), text }, t); }} />
+      )}
+      {sheet?.type === 'photo' && (
+        <PhotoSheet thread={sheet.thread} pk={sheet.pk} arcade={arcade} color={colorOf(sheet.thread.kind, sheet.thread.id)} say={say}
+          onCancel={() => setSheet(null)} onSave={async (v) => { setSheet(null); await savePhotos({ thread: sheet.thread, pk: sheet.pk, ...v }); }} />
       )}
       {tagNote && (
         <TagSheet note={tagNote} color={colorOf(tagNote.kind, tagNote.tid)} tags={tagList(tagNote.kind)}
@@ -463,13 +521,21 @@ function TagSheet({ note, color, tags, onToggle, onDate, onChange, onDone }) {
 
 const datePill = (n) => (n.due_date ? <span className="pill v">{fDay(n.due_date)}</span> : n.date_state === 'ask' ? <span className="pill v">Date?</span> : null);
 
+const photosOf = (data, n) => (n.cid ? (data?.photos || []).filter((p) => p.note_cid === n.cid) : []);
+function Thumbs({ list }) {
+  if (!list.length) return null;
+  return <div className="thumbs">{list.map((p) => (
+    <a key={p.id} href={`/api/log/photo?id=${p.id}&full=1`} target="_blank" rel="noreferrer"><img src={`/api/log/photo?id=${p.id}`} alt="" loading="lazy" /></a>
+  ))}</div>;
+}
+
 function LogSheet({ data, filt, colorOf, onFilt, onClose, onWeek, onEdit, onDelete }) {
   const [sure, setSure] = useState(null);
   const notes = data?.notes || [];
-  const fl = [{ n: 'All', v: '' }, ...TABS.map((t) => ({ n: t.n, v: 'k:' + t.k })), { n: 'Date?', v: 'ask' }, { n: 'Waiting', v: 'wait' },
+  const fl = [{ n: 'All', v: '' }, ...TABS.map((t) => ({ n: t.n, v: t.k === 'photos' ? 'photos' : 'k:' + t.k })), { n: 'Date?', v: 'ask' }, { n: 'Waiting', v: 'wait' },
     ...(data?.tags || []).map((t) => ({ n: t.n, v: 't:' + t.n }))];
   const list = notes.filter((n) => !filt || (filt.startsWith('k:') && n.kind === filt.slice(2)) || (filt.startsWith('t:') && n.tags?.includes(filt.slice(2)))
-    || (filt === 'ask' && n.date_state === 'ask' && !n.due_date) || (filt === 'wait' && n.status !== 'ready'));
+    || (filt === 'ask' && n.date_state === 'ask' && !n.due_date) || (filt === 'wait' && n.status !== 'ready') || (filt === 'photos' && n.photo_kind));
   return (
     <div className="sheet full">
       <div className="pane">
@@ -480,7 +546,9 @@ function LogSheet({ data, filt, colorOf, onFilt, onClose, onWeek, onEdit, onDele
             <li key={n.id}>
               <div className="meta"><span className="dot" style={{ background: colorOf(n.kind, n.tid) }} /><b>{n.t_name}</b>{n.t_code} · {n.who} · {fWhen(n.at)}
                 <button className="x" onClick={() => (sure === n.id ? onDelete(n) : setSure(n.id))}>{sure === n.id ? 'Tap again to delete' : 'Delete'}</button></div>
-              <p>{n.body || (n.status === 'failed' ? `Transcript failed: ${n.error || ''}. The audio is kept.` : 'Waiting for the transcript…')}</p>
+              {n.photo_kind && <span className="pill v">{photosOf(data, n).length || ''} {PWORD[n.photo_kind]} photo{photosOf(data, n).length === 1 ? '' : 's'}</span>}
+              {(n.body || !n.photo_kind) && <p>{n.body || (n.status === 'failed' ? `Transcript failed: ${n.error || ''}. The audio is kept.` : 'Waiting for the transcript…')}</p>}
+              <Thumbs list={photosOf(data, n)} />
               {datePill(n)}{(n.tags || []).map((g) => <span key={g} className="pill">{g}</span>)}
               <button className="pill" onClick={() => onEdit(n)}>{n.tags?.length ? 'Edit tags' : '+ Tag'}</button>
             </li>
@@ -502,7 +570,7 @@ function WeekSheet({ data, colorOf, onClose }) {
     g.notes.push(n);
   }
   const quiet = (data?.threads || []).filter((t) => t.kind !== 'shop' && !groups.some((g) => g.k === `${t.kind}:${t.id}`));
-  const li = (N) => <ul>{N.map((n) => <li key={n.id}>{n.body} <span className="wd">{fWhen(n.at)}{n.due_date ? ` · ${fDay(n.due_date)}` : ''}</span></li>)}</ul>;
+  const li = (N) => <ul>{N.map((n) => <li key={n.id}>{n.body || (n.photo_kind ? `${PWORD[n.photo_kind]} photos` : '')} <span className="wd">{fWhen(n.at)}{n.due_date ? ` · ${fDay(n.due_date)}` : ''}</span></li>)}</ul>;
   return (
     <div className="sheet full print">
       <div className="pane">
@@ -517,10 +585,11 @@ function WeekSheet({ data, colorOf, onClose }) {
           return (
             <section className="wk" key={g.k}>
               <div className="meta"><span className="dot" style={{ background: colorOf(g.kind, g.tid) }} /><b>{g.name}</b>{g.code} · {N.length} note{N.length > 1 ? 's' : ''}</div>
-              <p className="lbl">Left off</p><p>{z.body} <span className="wd">{z.who} · {fWhen(z.at)}</span></p>
+              <p className="lbl">Left off</p><p>{z.body || (z.photo_kind ? `${PWORD[z.photo_kind]} photos` : '')} <span className="wd">{z.who} · {fWhen(z.at)}</span></p>
               {dated.length ? <><p className="lbl">Dates</p>{li(dated)}</> : null}
               {td.length ? <><p className="lbl">To do</p>{li(td)}</> : null}
               {is.length ? <><p className="lbl">Issues</p>{li(is)}</> : null}
+              {(() => { const P = N.flatMap((n) => photosOf(data, n)); return P.length ? <><p className="lbl">Photos</p><p>{PKINDS.map((k) => { const c = P.filter((p) => p.photo_kind === k.k).length; return c ? `${c} ${k.n.toLowerCase()}` : null; }).filter(Boolean).join(' · ')}</p><Thumbs list={P.slice(0, 8)} /></> : null; })()}
               <details><summary>{N.length > 1 ? `All ${N.length} notes` : 'The note'}</summary>{li(N)}</details>
             </section>
           );
@@ -561,6 +630,97 @@ function AddSheet({ kind, post, onClose, onAdded }) {
         {msg && <p className="err">{msg}</p>}
         {dup && <p className="err">{dup.kind === 'client' ? `${dup.who} is already a client.` : `Already have “${dup.what}” for ${dup.who} (${dup.code}).`} Tap Add again to make a new one anyway.</p>}
         <div className="row"><button className="btn" onClick={onClose}>Cancel</button><button className="btn go" disabled={busy} onClick={save}>{dup ? 'Add anyway' : 'Add'}</button></div>
+      </div>
+    </div>
+  );
+}
+
+function PhotosTab({ threads, notes, colorOf, onPick }) {
+  const [pk, setPk] = useState('progress');
+  useEffect(() => { setPk(lsGet('qlog.pk', 'progress')); }, []);
+  const last = new Map();
+  for (const n of notes || []) { const k = `${n.kind}:${n.tid}`; const t = new Date(n.at).getTime(); if (!last.has(k) || last.get(k) < t) last.set(k, t); }
+  const order = (kind) => threads.filter((x) => x.kind === kind).map((x, i) => ({ x, i, l: Math.max(x.last ? new Date(x.last).getTime() : 0, last.get(`${x.kind}:${x.id}`) || 0) }))
+    .sort((a, b) => b.l - a.l || a.i - b.i).map((o) => o.x);
+  const row = (x) => (
+    <button key={`${x.kind}:${x.id}`} className="pr" style={{ '--c': colorOf(x.kind, x.id) }} onClick={() => onPick(x, pk)}>
+      <span className="t">{x.name}</span><span className="code">{x.client ? `${x.client} · ` : ''}{x.code}</span>
+    </button>
+  );
+  return (
+    <div>
+      <div className="kinds">
+        {PKINDS.map((k) => (
+          <button key={k.k} className={`tg${pk === k.k ? ' on' : ''}`} onClick={() => { setPk(k.k); lsSet('qlog.pk', k.k); }}>{k.n}<small>{k.d}</small></button>
+        ))}
+      </div>
+      <p className="lbl">Projects</p>
+      <div className="plist">{order('project').map(row)}</div>
+      <p className="lbl">Proposals</p>
+      <div className="plist">{order('inquiry').map(row)}</div>
+    </div>
+  );
+}
+
+function PhotoSheet({ thread, pk, arcade, color, say, onCancel, onSave }) {
+  const [files, setFiles] = useState([]);
+  const [text, setText] = useState('');
+  const [voice, setVoice] = useState(null);
+  const [rec, setRec] = useState(null);       // start time while recording
+  const [busy, setBusy] = useState(false);
+  const R = useRef({});
+  const urls = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
+  useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
+  useEffect(() => () => { R.current.stream?.getTracks().forEach((t) => t.stop()); }, []);
+  async function recStart() {
+    unlock();
+    try {
+      const s = R.current.stream?.active ? R.current.stream : (R.current.stream = await navigator.mediaDevices.getUserMedia({ audio: true }));
+      const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || '';
+      const mr = new MediaRecorder(s, type ? { mimeType: type } : undefined); const chunks = [];
+      mr.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
+      mr.onstop = async () => {
+        const blob = new Blob(chunks, { type: mr.mimeType || 'audio/mp4' }); const ms = Date.now() - R.current.t0;
+        if (ms < 700 || !blob.size) { say('Too short. Hold the button while you talk.'); return; }
+        setVoice({ buf: await blob.arrayBuffer(), mime: blob.type, ms });
+      };
+      R.current.t0 = Date.now(); R.current.mr = mr; mr.start(250);
+      chirp(true, arcade); setRec(Date.now());
+    } catch (e) { say(e?.name === 'NotAllowedError' ? 'The microphone is blocked for this site. Type the note instead.' : 'The microphone could not start. Type the note instead.'); }
+  }
+  function recStop() {
+    const mr = R.current.mr; if (!mr) return;
+    R.current.mr = null; setRec(null); chirp(false, arcade);
+    try { mr.stop(); } catch {}
+  }
+  const word = PKINDS.find((k) => k.k === pk)?.n || 'Photos';
+  return (
+    <div className="sheet full">
+      <div className="pane">
+        <header><h3>{word} photos</h3><button className="btn sm" onClick={onCancel}>Cancel</button></header>
+        <div className="meta"><span className="dot" style={{ background: color }} /><b>{thread.name}</b>{thread.code}</div>
+        <label className="btn go pick">
+          {files.length ? 'Add more photos' : 'Take or pick photos'}
+          <input type="file" accept="image/*" multiple hidden onChange={(e) => { setFiles([...files, ...Array.from(e.target.files || [])]); e.target.value = ''; }} />
+        </label>
+        {files.length > 0 && <div className="pgrid">{urls.map((u, i) => (
+          <div key={u} className="pcell"><img src={u} alt="" /><button aria-label="Remove" onClick={() => setFiles(files.filter((_, j) => j !== i))}>×</button></div>
+        ))}</div>}
+        <p className="lbl">Note</p>
+        {voice ? (
+          <div className="dline"><b>Voice note {fmt(voice.ms)}</b><span>turned into text after saving</span><button className="pill" onClick={() => setVoice(null)}>Remove</button></div>
+        ) : (
+          <>
+            <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="What are we looking at? (optional)" style={{ minHeight: 90 }} />
+            <button className={`btn talk${rec ? ' live' : ''}`} onPointerDown={recStart} onPointerUp={recStop} onPointerCancel={recStop} onPointerLeave={() => rec && recStop()}
+              onContextMenu={(e) => e.preventDefault()}>{rec ? 'Recording… let go to stop' : 'Or hold here and talk'}</button>
+          </>
+        )}
+        <div className="row">
+          <button className="btn go" disabled={busy || (!files.length && !text.trim() && !voice)} onClick={async () => { setBusy(true); await onSave({ files, text: text.trim(), voice }); }}>
+            {busy ? 'Preparing…' : `Save${files.length ? ` ${files.length} photo${files.length === 1 ? '' : 's'}` : ''}`}
+          </button>
+        </div>
       </div>
     </div>
   );

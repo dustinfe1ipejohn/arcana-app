@@ -21,7 +21,7 @@ export async function POST(req) {
   try { b = await req.json(); } catch { return Response.json({ error: 'Bad request.' }, { status: 400 }); }
   try {
     switch (b.op) {
-      case 'note': return Response.json({ note: await saveText({ who, kind: b.kind, id: Number(b.id), cid: b.cid, at: b.at, text: b.text, tags: b.tags }) });
+      case 'note': return Response.json({ note: await saveText({ who, kind: b.kind, id: Number(b.id), cid: b.cid, at: b.at, text: b.text, tags: b.tags, photoKind: b.photoKind }) });
       case 'update': return Response.json({ note: await updateNote(Number(b.id), who, { tags: b.tags, date: b.date }) });
       case 'delete': await deleteNote(Number(b.id)); return Response.json({ ok: true });
       case 'shop': return Response.json({ thread: await addShopThread(b.title, who) });

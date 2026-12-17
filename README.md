@@ -33,7 +33,10 @@ Two weeks by default (Month one tap away). Rule: every date has one owner record
 - Proposal generator: **Ft-in → in** in the file gallery converts architectural dimensions to whole inches.
 
 ## Quick log (log.arcana.work, or app.arcana.work/log)
-Phone page for the play-by-play: tabs for Projects, Proposals (open inquiries) and Shop & admin. Tap a thread to type,
+Phone page for the play-by-play: tabs for Projects, Photos, Proposals (open inquiries) and Shop & admin.
+Photos: pick Site, Sample or Progress, then the job, take or pick photos and add a typed or spoken note. They are
+shrunk on the phone and saved to the project's `05_Photos/<Site|Samples|Progress>` folder (an inquiry's `01_Intake`;
+no folder yet → `Arcana Projects/_Log Photos/<code>`); a small preview stays in the database for the log screens. Tap a thread to type,
 hold it to talk (chirp, talk, let go, chirp). A voice note is transcribed by OpenAI and saved to Dropbox at the same time;
 a tag screen follows, and a spoken date ("install moved to Monday") becomes a real date, asked about when it could mean two.
 Each note also goes into that project's or inquiry's history. Notes wait on the phone without signal; audio waits in the

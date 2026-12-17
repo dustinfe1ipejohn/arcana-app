@@ -19,7 +19,7 @@ export async function POST(req) {
     try { tags = f.get('tags') ? JSON.parse(String(f.get('tags'))) : null; } catch {}
     const note = await saveVoice({
       who, kind: String(f.get('kind')), id: Number(f.get('id')), cid: String(f.get('cid') || '') || null, at: String(f.get('at') || ''),
-      mime: file.type || 'audio/mp4', buf: Buffer.from(await file.arrayBuffer()), durationMs: Number(f.get('ms')) || null, tags,
+      mime: file.type || 'audio/mp4', buf: Buffer.from(await file.arrayBuffer()), durationMs: Number(f.get('ms')) || null, tags, photoKind: String(f.get('photoKind') || ''),
     });
     return Response.json({ note });
   } catch (e) {
