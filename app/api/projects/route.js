@@ -1,4 +1,4 @@
-import { currentUser } from '../../../lib/auth.js';
+import { currentUser, checkPassword, moneyToken, MONEY_COOKIE, MONEY_MINUTES } from '../../../lib/auth.js';
 import { createProjectManual, projectAct, ProjectError } from '../../../lib/projects.js';
 
 // Every form on the projects board posts here, then goes back to the board with the card still open.
@@ -21,6 +21,16 @@ export async function POST(req) {
       if (!(e instanceof ProjectError)) console.error(e);
       return Response.redirect(u, 303);
     }
+  }
+  // A redirect back to the card that also sets a cookie (Response.redirect's headers can't be changed).
+  const withCookie = (cookie) => new Response(null, { status: 303, headers: { Location: new URL(dest, req.url).toString(), 'Set-Cookie': cookie } });
+  // Show the contract amounts for 10 minutes after the partner types their password again.
+  if (f.get('op') === 'unlock') {
+    if (!checkPassword(who, f.get('password'))) return go('err', 'That password is not right. The amounts stay hidden.');
+    return withCookie(`${MONEY_COOKIE}=${moneyToken(who)}; Path=/; Max-Age=${MONEY_MINUTES * 60}; HttpOnly; Secure; SameSite=Lax`);
+  }
+  if (f.get('op') === 'lock') {
+    return withCookie(`${MONEY_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
   }
   try {
     await projectAct(id, String(f.get('op') || ''), f, who);

@@ -1,14 +1,15 @@
-import { requireUser } from '../../lib/auth.js';
-import { projectBoard, getProject } from '../../lib/projects.js';
-import { folderUrl } from '../../lib/dropbox.js';
-import { money } from '../../lib/proposalModel.js';
+import { requireUser, people, moneyLeft } from '../../lib/auth.js';
+import { projectBoard, getProject, SLOTS, LOG_TAGS } from '../../lib/projects.js';
+import { dropboxReady, listIntake } from '../../lib/dropbox.js';
+import { money, CHECKS } from '../../lib/proposalModel.js';
 import Nav from '../Nav.js';
 import Msg from '../Msg.js';
-import QuestionsRO from './QuestionsRO.js';
+import { GmailButton, CopyPath, JobStatsEdit, UploadDrop, ProjectLog, MoneyTimer } from './CardClient.js';
 import ProjectGantt from './ProjectGantt.js';
 import { schedule } from '../../lib/gantt.js';
 import { query } from '../../lib/db.js';
 import './gantt.css';
+import './card.css';
 import '../leads/[ref]/proposal/gen.css';
 
 export const dynamic = 'force-dynamic';
@@ -31,8 +32,7 @@ function badges(p, today) {
   if (!p.deposit_at && !p.monday_id) out.push({ level: 'nudge', text: 'Deposit due' });
   const nd = daysTo(p.next_due, today);
   if (p.stage !== 'done') {
-    if (!p.next_step) out.push({ level: 'nudge', text: 'No next step' });
-    else if (nd != null && nd < 0) out.push({ level: 'flag', text: `Next step ${-nd}d late` });
+    if (nd != null && nd < 0) out.push({ level: 'flag', text: `Next step ${-nd}d late` });
     else if (nd != null && nd <= 2) out.push({ level: 'nudge', text: nd === 0 ? 'Next step due today' : `Next step in ${nd}d` });
     if (p.waiting_on) out.push({ level: 'info', text: WAITING[p.waiting_on] });
     const dd = daysTo(p.deadline, today);
@@ -50,13 +50,29 @@ const RANK = { flag: 0, nudge: 1, info: 2, ok: 3 };
 export default async function Projects({ searchParams }) {
   const sp = await searchParams;
   const who = await requireUser('/projects');
-  const { rows, paid } = await projectBoard();
+  const board = await projectBoard();
+  // The next step on each row is the first unfinished task on the job's schedule.
+  const nextTask = Object.fromEntries((await query(`select distinct on (project_id) project_id, title, phase, to_char(end_day, 'YYYY-MM-DD') as due
+      from project_tasks where not done order by project_id, start_day, sort, id`)).rows.map((r) => [r.project_id, r]));
+  const rows = board.rows.map((p) => (nextTask[p.id] ? { ...p, next_step: nextTask[p.id].title, next_due: nextTask[p.id].due, waiting_on: nextTask[p.id].phase === 'approval' ? 'client' : nextTask[p.id].phase === 'material' ? 'vendor' : 'us' } : p));
+  const { paid } = board;
+  const unlocked = await moneyLeft(who);
   const today = new Date();
   const sel = /^\d+$/.test(sp.sel || '') ? await getProject(Number(sp.sel)) : null;
   const sched = sel ? await schedule(sel.id) : null;
   // The phone log (quick log on log.arcana.work and the Log page) for this job, newest first.
   const notes = sel ? (await query(`select id, at, who, source, status, body, tags, to_char(due_date, 'YYYY-MM-DD') as due from log_notes where thread_kind = 'project' and thread_id = $1 order by at desc limit 60`, [sel.id])).rows : [];
-  const wide = sp.wide === '1';
+  const wide = sp.wide !== '0';
+  // Files behind each milestone, from the job's Dropbox folder.
+  const files = {};
+  if (sel?.dropbox_folder && (await dropboxReady().catch(() => false))) {
+    await Promise.all(Object.entries(SLOTS).map(async ([k, v]) => {
+      files[k] = (await listIntake(`${sel.dropbox_folder}/${v.dir}`).catch(() => [])).map((f) => ({ ...f, dir: v.dir }));
+    }));
+    // The signed proposal PDF is saved at the top of the job's folder.
+    files.signed = (await listIntake(sel.dropbox_folder).catch(() => [])).filter((f) => /_signed\.pdf$/i.test(f.name))
+      .map((f) => ({ name: f.name, href: `/api/projects/files?id=${sel.id}&path=${encodeURIComponent(f.name)}`, meta: 'PDF' }));
+  }
   const list = rows.map((p) => ({ ...p, b: badges(p, today) }))
     .sort((x, y) => Number(x.stage === 'done') - Number(y.stage === 'done') || Number(x.hold) - Number(y.hold)
       || (RANK[x.b[0]?.level] ?? 9) - (RANK[y.b[0]?.level] ?? 9) || String(x.deadline || '9').localeCompare(String(y.deadline || '9')));
@@ -69,7 +85,7 @@ export default async function Projects({ searchParams }) {
         <a className="btn solid" href="/projects?new=1">+ New project</a>
         <div className="chips">
           <span className="chip flag">{n('flag')} need attention</span>
-          <span className="chip nudge">{list.filter((p) => !p.next_step && p.stage !== 'done').length} without a next step</span>
+          <span className="chip nudge">{list.filter((p) => !p.next_step && p.stage !== 'done').length} without a schedule</span>
           <span className="chip">{list.filter((p) => p.stage === 'done').length} awaiting final payment</span>
         </div>
       </div>
@@ -84,11 +100,11 @@ export default async function Projects({ searchParams }) {
             </div>
             <div className="prow-next">
               <span className="sub" style={{ fontSize: 11, letterSpacing: '.08em', textTransform: 'uppercase' }}>{p.hold ? 'On hold' : p.stage === 'done' ? 'Delivered' : 'Next step'}</span>
-              <span className={p.hold || p.next_step ? '' : 'sub'}>{p.hold ? p.hold_note : p.stage === 'done' ? 'Collect the balance.' : p.next_step || 'Not set yet'}{!p.hold && p.next_due && p.stage !== 'done' ? <span className="sub"> · by {dday(p.next_due)}</span> : null}</span>
+              <span className={p.hold || p.next_step ? '' : 'sub'}>{p.hold ? p.hold_note : p.stage === 'done' ? 'Collect the balance.' : p.next_step || 'No schedule yet'}{!p.hold && p.next_due && p.stage !== 'done' ? <span className="sub"> · by {dday(p.next_due)}</span> : null}</span>
             </div>
             <div className="prow-b">
               {p.b.map((b, k) => <span key={k} className={`badge ${b.level}`}>{b.text}</span>)}
-              <span className="prow-meta">{[p.total ? money(Number(p.total)) : '', EXIT[p.exit] || ''].filter(Boolean).join(' · ')}</span>
+              <span className="prow-meta">{[p.total ? (unlocked > 0 ? money(Number(p.total)) : '$ ••••') : '', EXIT[p.exit] || ''].filter(Boolean).join(' · ')}</span>
             </div>
           </a>
         ))}
@@ -98,168 +114,243 @@ export default async function Projects({ searchParams }) {
       {(sel || sp.new) && (
         <>
           <a href="/projects" className="pb-scrim" aria-label="Close" />
-          <aside className={`side pb-pane${wide && sel ? ' wide' : ''}`}>{sel ? <Pane p={sel} sched={sched} notes={notes} wide={wide} /> : <NewProject />}</aside>
+          <aside className={`side pb-pane${wide && sel ? ' wide' : ''}`}>{sel ? <Pane p={sel} sched={sched} notes={notes} wide={wide} files={files} unlocked={unlocked} who={who} /> : <NewProject />}</aside>
         </>
       )}
     </>
   );
 }
 
-function Pane({ p, sched, notes, wide }) {
+// Tag and person colors, shared by the log on the card. Blue and orange belong to the partners only.
+const TAG_COLORS = {
+  Client: ['#5B3FB8', '#EEE9FB'], Material: ['#1F7A4D', '#E4F4EA'], Drawings: ['#0F6E80', '#E1F2F5'], Delivery: ['#B23A15', '#FBE7E0'],
+  Quote: ['#8A5A00', '#FBF0D9'], Issue: ['#A3122B', '#FBE4E8'], 'Cash out': ['#4A5B12', '#EEF3DC'], Supplies: ['#5E5A55', '#EEEBE7'], Office: ['#5E5A55', '#EEEBE7'], 'To do': ['#7A3E8F', '#F4E7F8'],
+};
+const PERSON_COLORS = [['#2F5FC4', '#E8EEFB'], ['#C2582B', '#FCEDE5'], ['#0F7C72', '#E0F2EF'], ['#7A3E8F', '#F4E7F8']];
+const SRC = { voice: 'Voice', text: 'Phone', web: 'Computer', photo: 'Photo' };
+const MASK = '$ ••••';
+
+// The milestone line: what's done, what's waiting on the client (diamonds), and the files behind each step.
+function milestones(p, sched, files) {
+  const k = p.proposal?.checks || {};
+  const tasks = sched?.tasks || [];
+  const t = (re) => tasks.find((x) => re.test(x.title));
+  const doneT = (re) => tasks.some((x) => re.test(x.title) && x.done);
+  const ms = [
+    { key: 'intake', name: 'Intake ticket', sub: p.ref || '', done: !!p.ref, slot: 'intake', links: p.ref ? [{ name: `Ticket ${p.ref}`, href: `/leads/${p.ref}`, meta: 'opens the ticket' }] : [] },
+    { key: 'proposal', name: 'Proposal signed', sub: p.proposal?.signedName || '', done: !!p.proposal?.signedAt, slot: 'proposal',
+      links: [...(files.signed || []), ...(p.ref ? [{ name: 'Proposal', href: `/leads/${p.ref}/proposal`, meta: p.proposal ? `V${p.proposal.version}` : '' }] : [])] },
+    { key: 'deposit', name: 'Deposit paid', sub: p.deposit_at ? day(p.deposit_at) : 'not yet', done: !!p.deposit_at },
+  ];
+  if (k.drawings === 'By ARCANA') ms.push({ key: 'model', name: '3D model review', sub: 'for approval', appr: true, done: doneT(/model/i), slot: 'model', upload: 'the .glb model' });
+  if (k.samples === 'Samples Needed') ms.push({ key: 'samples', name: 'Samples submitted', sub: 'for approval', appr: true, done: doneT(/approval: samples/i), slot: 'samples', upload: 'sample photos' });
+  if (k.drawings === 'By ARCANA') ms.push({ key: 'drawings', name: 'Shop drawings submitted', sub: 'for approval', appr: true, done: doneT(/approval: shop drawings/i), slot: 'drawings', upload: 'shop drawings (PDF, DWG, 3DM)' });
+  if (k.mockup === 'In shop Mockup') ms.push({ key: 'mockup', name: 'Mockup', sub: 'for approval', appr: true, done: doneT(/approval: mockup/i) });
+  const fab = t(/^Fabrication$/);
+  ms.push({ key: 'fab', name: 'Fabrication', sub: fab ? `starts ${dday(fab.start)}` : '', done: !!fab?.done });
+  const ex = tasks.filter((x) => x.phase === 'exit').pop();
+  ms.push({ key: 'exit', name: p.exit || 'Goes out', sub: ex ? dday(ex.end) : '', done: p.stage === 'done' });
+  return ms.map((m) => ({ ...m, files: m.slot ? files[m.slot] || [] : [] }));
+}
+
+function Pane({ p, sched, notes, wide, files, unlocked, who }) {
   const pr = p.proposal;
   const hidden = (op) => <><input type="hidden" name="id" value={p.id} /><input type="hidden" name="op" value={op} /></>;
+  const shown = (v) => (unlocked > 0 ? v : MASK);
+  const days = p.deposit_at ? Math.max(0, Math.floor((Date.now() - new Date(p.deposit_at)) / 86400000)) : null;
+  const ms = milestones(p, sched, files);
+  const current = ms.findIndex((m) => !m.done);
+  const k = pr?.checks || {};
+  const stats = CHECKS.filter((c) => !c.internal && (!c.show || c.show(k)) && k[c.key] && (!Array.isArray(k[c.key]) || k[c.key].length))
+    .map((c) => [c.label, Array.isArray(k[c.key]) ? k[c.key].join(', ') : k[c.key]]);
+  const internal = CHECKS.filter((c) => c.internal && Array.isArray(k[c.key]) && k[c.key].length).map((c) => [c.label, k[c.key].join(', ')]);
+  // People get a color in the order they show up (the partners first).
+  const names = [...new Set([...people(), ...notes.map((n) => n.who), ...p.events.map((e) => e.who)].filter(Boolean))];
+  const colors = Object.fromEntries(names.map((n, i) => [n, { fg: PERSON_COLORS[i % PERSON_COLORS.length][0], bg: PERSON_COLORS[i % PERSON_COLORS.length][1] }]));
+  const redact = (body) => (unlocked > 0 ? body : String(body).replace(/(Contract(?: total)?:?\s*)\$?[\d,.]+(\s*→\s*\$?[\d,.]+)?/gi, '$1(hidden)'));
+  const entries = [
+    ...notes.map((n) => ({ key: `n${n.id}`, at: new Date(n.at), who: n.who, src: SRC[n.source] || 'Phone', when: when(n.at), due: n.due ? dday(n.due) : '',
+      tags: (n.tags || []).map((t) => ({ n: t, fg: (TAG_COLORS[t] || TAG_COLORS.Supplies)[0], bg: (TAG_COLORS[t] || TAG_COLORS.Supplies)[1] })),
+      body: n.status === 'ready' ? n.body : n.status === 'pending' ? 'Voice note, transcribing…' : 'Voice note (transcript failed)' })),
+    ...p.events.map((e, i) => ({ key: `e${i}`, at: new Date(e.at), who: e.who, src: 'App', when: when(e.at), due: '', tags: [], body: redact(e.body) })),
+  ].sort((a, b) => b.at - a.at).map(({ at: _a, ...e }) => e);
+  const mailQ = [p.code, p.code ? `label:arcana-${p.code}` : '', p.email ? `from:${p.email}` : ''].filter(Boolean).join(' OR ');
+  const lines = pr?.v.lines || [];
+
   return (
-    <div className="stack" style={{ gap: 18 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-        <div className="stack" style={{ gap: 4, minWidth: 0 }}>
-          <span className="sub">{p.code || 'No number'}{p.stage === 'done' ? ' · Delivered, awaiting final payment' : ''}{p.hold ? ' · On hold' : ''}</span>
-          <div style={{ fontSize: 22, fontWeight: 500, lineHeight: 1.2 }}>{p.name}</div>
-          <div className="sub">{[p.company, p.client_name].filter(Boolean).join(' · ')}{p.email ? <> · <a href={`mailto:${p.email}`}>{p.email}</a></> : null}</div>
+    <div className="pc stack" style={{ gap: 18 }}>
+      <header className={`pc-head${p.hold ? ' hold' : ''}`}>
+        <div className="pc-title">
+          <span className="pc-code">{p.code || 'No number'}</span>
+          <span className="pc-name">{p.name}</span>
+          <span className="pc-client">{[p.company, p.client_name].filter(Boolean).join(' · ')}</span>
         </div>
-        <a href="/projects" aria-label="Close" style={{ fontSize: 18, textDecoration: 'none', color: 'var(--ink)' }}>×</a>
-      </div>
-
-      <form method="post" action="/api/projects" className="box nextbox">
-        {hidden('next')}
-        <h2 style={{ fontSize: 16 }}>Next step</h2>
-        <input name="next_step" className="fi" defaultValue={p.next_step || ''} placeholder="What has to happen next to keep this moving?" required />
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span className="sub" style={{ fontSize: 13 }}>Waiting on</span>
-          {[['us', 'Us'], ['client', 'Client'], ['vendor', 'Vendor']].map(([v, l]) => (
-            <label key={v} className="pill"><input type="radio" name="waiting_on" value={v} defaultChecked={p.waiting_on === v} /><span style={{ minHeight: 30 }}>{l}</span></label>
-          ))}
-          <span className="sub" style={{ fontSize: 13, marginLeft: 8 }}>By</span>
-          <input type="date" name="next_due" defaultValue={iso(p.next_due)} className="fi" style={{ padding: '2px 6px', width: 'auto' }} />
-          <button className="btn tight solid" style={{ marginLeft: 'auto' }}>Save next step</button>
+        <div className="pc-acts">
+          {days != null && <span className="pc-days" title={`Deposit paid ${day(p.deposit_at)}`}><b>{days}</b> day{days === 1 ? '' : 's'} since deposit</span>}
+          {p.stage === 'done' ? (
+            <form method="post" action="/api/projects" style={{ display: 'flex', gap: 6 }}>{hidden('stage')}
+              <button name="to" value="paid" className="btn tight pc-hbtn solid">Final payment received</button>
+              <button name="to" value="fab" className="btn tight pc-hbtn">Not delivered yet</button>
+            </form>
+          ) : (
+            <>
+              {p.hold ? (
+                <form method="post" action="/api/projects">{hidden('hold')}<button className="btn tight pc-hbtn">Take off hold</button></form>
+              ) : (
+                <details className="pc-pop">
+                  <summary className="btn tight pc-hbtn">Put on hold</summary>
+                  <form method="post" action="/api/projects" className="pc-popc">{hidden('hold')}
+                    <textarea name="note" className="fi" rows={3} required placeholder="Reason it's on hold, e.g. waiting on the client's finish choice" />
+                    <button className="btn tight solid">Put on hold</button>
+                  </form>
+                </details>
+              )}
+              <form method="post" action="/api/projects">{hidden('stage')}<button name="to" value="done" className="btn tight pc-hbtn">Mark delivered</button></form>
+            </>
+          )}
+          <a href="/projects" aria-label="Close" className="pc-close">×</a>
         </div>
-        {p.next_at && <span className="sub" style={{ fontSize: 12 }}>Set {when(p.next_at)}</span>}
-      </form>
+        {p.hold && <div className="pc-holdline">On hold: {p.hold_note}</div>}
+        {p.stage === 'done' && <div className="pc-holdline">Delivered · awaiting final payment</div>}
+      </header>
 
-      <form method="post" action="/api/projects" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {hidden('stage')}
-        {p.stage !== 'done' && <button name="to" value="done" className="btn tight">Delivered: balance owed</button>}
-        {p.stage === 'done' && <button name="to" value="paid" className="btn tight solid">Final payment received</button>}
-        {p.stage === 'done' && <button name="to" value="fab" className="btn tight">Not delivered yet</button>}
-      </form>
+      {lines.length > 0 && (
+        <section aria-labelledby="h-scope">
+          <h2 id="h-scope" className="pc-h">Scope of work</h2>
+          <div className="pc-strip">
+            {lines.map((l) => <span key={l.id}><span className="sub">{String(l.qty).replace(/@$/, '')}@</span> <b style={{ fontWeight: 500 }}>{l.title}</b>{l.bullets[0] ? <span className="sub"> · {l.bullets[0]}</span> : null}</span>)}
+          </div>
+        </section>
+      )}
 
-      {p.hold && <div className="msg err" style={{ margin: 0 }}>On hold: {p.hold_note}</div>}
-      <form method="post" action="/api/projects" style={{ display: 'flex', gap: 8 }}>
-        {hidden('hold')}
-        {!p.hold && <input name="note" className="fi" placeholder="Why it's on hold" style={{ flex: 1 }} />}
-        <button className="btn tight">{p.hold ? 'Take off hold' : 'Put on hold'}</button>
-      </form>
+      {pr && (
+        <section aria-labelledby="h-stats">
+          <div className="pc-hrow"><h2 id="h-stats" className="pc-h">Job statistics{pr.edited ? <span className="sub" style={{ textTransform: 'none', letterSpacing: 0 }}> · changed since signing</span> : null}</h2><JobStatsEdit id={p.id} initial={pr.checks} /></div>
+          <div className="pc-strip">
+            {stats.map(([l, v]) => <span key={l} className="pc-stat"><span className="sub">{l}</span> {v}</span>)}
+            {internal.map(([l, v]) => <span key={l} className="pc-stat"><span className="sub">{l}</span> {v}</span>)}
+            {!stats.length && <span className="sub">No answers yet. Use Edit.</span>}
+          </div>
+        </section>
+      )}
+
+      <section aria-labelledby="h-mil">
+        <h2 id="h-mil" className="pc-h">Milestones</h2>
+        <div className="pc-box">
+          <div className="pc-mtop">
+            <span className="sub" style={{ fontSize: 12 }}>Hover a milestone for its files · <i className="pc-dk" aria-hidden="true" /> needs client approval{p.deadline ? ` · deadline ${dday(p.deadline)}` : ''}</span>
+            <span style={{ display: 'flex', gap: 6 }}><GmailButton q={mailQ || p.name} /><CopyPath value={p.dropbox_folder} /></span>
+          </div>
+          <ol className="ms-row" style={{ gridTemplateColumns: `repeat(${ms.length}, minmax(0, 1fr))`, '--n': ms.length, '--done': Math.max(0, current < 0 ? ms.length - 1 : current - 1) }} aria-label="Job milestones">
+            {ms.map((m, i) => {
+              const has = m.slot || m.links?.length;
+              const sym = m.done ? 'done' : m.appr ? (i === current ? 'appr now' : 'appr') : i === current ? 'now' : '';
+              return (
+                <li key={m.key} className={`ms${has ? ' has' : ''}${i === 0 ? ' edge-l' : ''}${i === ms.length - 1 ? ' edge-r' : ''}`} tabIndex={has ? 0 : undefined}>
+                  <span className={`ms-sym ${sym}`} aria-hidden="true" />
+                  <span className="ms-name">{m.appr && <span className="vh">client approval, </span>}{m.name}</span>
+                  <span className="ms-sub">{m.sub}</span>
+                  {has ? <span className="ms-clip">{m.files.length + (m.links?.length || 0) ? `📎 ${m.files.length + (m.links?.length || 0)}` : m.upload ? '+ upload' : ''}</span> : null}
+                  {has ? (
+                    <div className="ms-pop" role="group" aria-label={`${m.name} files`}>
+                      <div className="ms-card">
+                        <h3>{m.name}</h3>
+                        {(m.links || []).map((l) => <a key={l.href} className="ms-file" href={l.href} target={l.href.startsWith('/api/') ? '_blank' : undefined} rel="noopener"><span>{l.name}</span><span className="m">{l.meta}</span></a>)}
+                        {m.files.map((f) => <a key={f.name} className="ms-file" href={`/api/projects/files?id=${p.id}&path=${encodeURIComponent(`${f.dir}/${f.name}`)}`} target="_blank" rel="noopener"><span>{f.name}</span><span className="m">{day(f.at)}</span></a>)}
+                        {!m.files.length && !(m.links || []).length && !m.upload && <span className="sub" style={{ fontSize: 12.5 }}>Nothing here yet.</span>}
+                        {m.upload && <UploadDrop id={p.id} slot={m.slot} what={m.upload} can={!!p.dropbox_folder} />}
+                      </div>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      </section>
 
       <section className="box" style={{ gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
           <h2 style={{ fontSize: 16 }}>Schedule</h2>
-          <a href={`/projects?sel=${p.id}${wide ? '' : '&wide=1'}`} className="sub" style={{ fontSize: 13 }}>{wide ? 'Half screen' : 'Full width ↔'}</a>
+          <a href={`/projects?sel=${p.id}${wide ? '&wide=0' : ''}`} className="sub" style={{ fontSize: 13 }}>{wide ? 'Half screen' : 'Full width ↔'}</a>
         </div>
         <ProjectGantt key={p.id} initial={sched} />
       </section>
 
       <div className="pb-grid">
-        <div className="stack" style={{ gap: 16, minWidth: 0 }}>
-          <section className="box">
-            <h2 style={{ fontSize: 16 }}>From the phone log</h2>
-            <div className="sub" style={{ fontSize: 12 }}>Notes recorded on this job in the quick log (Action Button) and the Log page.</div>
-            {notes.length === 0 && <div className="sub" style={{ fontSize: 13 }}>Nothing logged on this job yet.</div>}
-            <div style={{ display: 'grid', gap: 8, fontSize: 13.5 }}>
-              {notes.map((n) => (
-                <div key={n.id} style={{ borderTop: '1px solid var(--line)', paddingTop: 6 }}>
-                  <span className="sub" style={{ fontSize: 11.5 }}>{when(n.at)} · {n.who}{n.source === 'voice' ? ' · voice' : ''}{n.due ? ` · for ${dday(n.due)}` : ''}{n.tags?.length ? ` · ${n.tags.join(', ')}` : ''}</span>
-                  <div style={{ whiteSpace: 'pre-wrap' }}>{n.status === 'ready' ? n.body : n.status === 'pending' ? 'Voice note, transcribing…' : 'Voice note (transcript failed)'}</div>
-                </div>
-              ))}
+        <section className="box" aria-labelledby="h-plog" style={{ minWidth: 0 }}>
+          <h2 id="h-plog" style={{ fontSize: 16 }}>Project log</h2>
+          <div className="sub" style={{ fontSize: 12 }}>Everything on this job in one list: notes from the phone (Action Button, voice) and notes typed here.</div>
+          <form method="post" action="/api/projects" className="stack" style={{ gap: 8 }}>{hidden('note')}
+            <textarea name="note" className="fi" rows={3} placeholder="What happened?" required style={{ resize: 'vertical' }} />
+            <div className="pl-tags">
+              <span className="sub" style={{ fontSize: 12 }}>Tags</span>
+              {LOG_TAGS.map((t) => { const [fg, bg] = TAG_COLORS[t] || TAG_COLORS.Supplies; return <label key={t} className="pl-pick" style={{ color: fg, background: bg }}><input type="checkbox" name="tag" value={t} style={{ accentColor: fg }} />{t}</label>; })}
+              <button className="btn tight solid" style={{ marginLeft: 'auto' }}>Log it</button>
             </div>
-          </section>
-          <section className="box">
-            <h2 style={{ fontSize: 16 }}>Shop log</h2>
-            <div className="sub" style={{ fontSize: 12 }}>Log each step as it happens: material ordered, sent to powdercoat, client approved, delivered.</div>
-            <form method="post" action="/api/projects" className="stack" style={{ gap: 6 }}>{hidden('note')}
-              <textarea name="note" className="fi" rows={3} placeholder="What happened?" required style={{ resize: 'vertical' }} />
-              <div><button className="btn tight solid">Log it</button></div>
-            </form>
-            <div className="log" style={{ fontSize: 13, display: 'grid', gap: 8 }}>
-              {p.events.map((e, k) => <div key={k} style={{ borderTop: '1px solid var(--line)', paddingTop: 6 }}><span className="sub" style={{ fontSize: 11.5 }}>{when(e.at)} · {e.who}</span><div style={{ whiteSpace: 'pre-wrap' }}>{e.body}</div></div>)}
-            </div>
-          </section>
-        </div>
+          </form>
+          <ProjectLog entries={entries} colors={colors} />
+        </section>
 
         <div className="stack" style={{ gap: 16, minWidth: 0 }}>
-          {pr && (
-            <section className="box">
-              <h2 style={{ fontSize: 16 }}>Job questions</h2>
-              <div className="sub" style={{ fontSize: 12 }}>Answered at the proposal stage. These drive the schedule rules.</div>
-              <QuestionsRO k={pr.checks} />
-            </section>
-          )}
           <section className="box">
             <h2 style={{ fontSize: 16 }}>Job</h2>
             <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '6px 12px', fontSize: 14 }}>
-              <span className="sub">Contract</span><span>{p.total ? money(Number(p.total)) : '—'}</span>
+              <span className="sub">Contract</span>
+              <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                {p.total ? shown(money(Number(p.total))) : '—'}
+                {unlocked > 0 ? <MoneyTimer seconds={unlocked} /> : p.total ? <span className="pc-pill">🔒 Hidden · unlock in Edit details</span> : null}
+              </span>
+              {pr && <><span className="sub">With tax</span><span>{shown(money(pr.v.total))}</span>
+                <span className="sub">Payments</span><span style={{ fontSize: 13 }}>{pr.v.payments.map((x) => `${x.label} ${shown(money(x.amount))}`).join(' · ')}</span></>}
               <span className="sub">Deposit</span><span>{p.deposit_at ? day(p.deposit_at) : '—'}</span>
               <span className="sub">Kickoff</span><span>{p.kickoff ? dday(p.kickoff) : '—'}</span>
               <span className="sub">Timeline</span><span>{pr?.d.timeline || '—'}</span>
               <span className="sub">Deadline</span>
-              <form method="post" action="/api/projects" style={{ display: 'flex', gap: 6 }}>{hidden('deadline')}<input type="date" name="deadline" defaultValue={iso(p.deadline)} className="fi" style={{ padding: '2px 6px' }} /><button className="btn tight">Set</button></form>
+              <form method="post" action="/api/projects" style={{ display: 'flex', gap: 6 }}>{hidden('deadline')}<input type="date" name="deadline" defaultValue={iso(p.deadline)} className="fi" style={{ padding: '2px 6px', width: 'auto', minHeight: 32 }} /><button className="btn tight">Set</button></form>
               <span className="sub">Goes out by</span><span>{p.exit || '—'}</span>
               <span className="sub">Address</span><span>{p.address || pr?.d.address || '—'}</span>
               {pr && <><span className="sub">Signed</span><span>{pr.signedName} · {day(pr.signedAt)} · V{pr.version}</span></>}
             </div>
-            <div style={{ display: 'flex', gap: 14, fontSize: 14, flexWrap: 'wrap' }}>
-              {p.ref && <a href={`/leads/${p.ref}`}>Ticket {p.ref}</a>}
-              {p.ref && <a href={`/leads/${p.ref}/proposal`}>Proposal</a>}
-              {p.dropbox_folder && <a href={folderUrl(p.dropbox_folder)} target="_blank" rel="noreferrer">Dropbox ↗</a>}
-            </div>
             <details className="pedit">
               <summary className="btn tight" style={{ display: 'inline-flex' }}>Edit details</summary>
-              <form method="post" action="/api/projects" className="stack" style={{ gap: 10, marginTop: 10 }}>
-                {hidden('edit')}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  {[['code', 'Project number', p.code], ['name', 'Job name', p.name], ['company', 'Company', p.company], ['client_name', 'Contact name', p.client_name],
-                    ['email', 'Email', p.email], ['phone', 'Phone', p.phone], ['total', 'Contract total', p.total != null ? String(Number(p.total)) : '']].map(([k, l, v]) => (
-                    <label key={k} className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">{l}</span><input name={k} className="fi" defaultValue={v || ''} required={k === 'name'} /></label>
-                  ))}
-                  <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Goes out by</span>
-                    <select name="exit" className="fi" defaultValue={p.exit || ''}><option value="">—</option><option>Client Pickup</option><option>Delivery</option><option>Installation</option><option>Crated Shipment</option></select>
-                  </label>
-                  <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Kickoff</span><input type="date" name="kickoff" className="fi" defaultValue={iso(p.kickoff)} /></label>
-                  <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Deadline</span><input type="date" name="deadline" className="fi" defaultValue={iso(p.deadline)} /></label>
-                </div>
-                <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Project address</span><input name="address" className="fi" defaultValue={p.address || ''} /></label>
-                <div className="sub" style={{ fontSize: 12 }}>The time clock shows this job as "{p.code || 'number'} - {p.company || p.client_name || 'Company'} | {p.name}" and updates within 5 minutes. Changes are logged.</div>
-                <div><button className="btn tight solid">Save changes</button></div>
-              </form>
+              {unlocked > 0 ? (
+                <form method="post" action="/api/projects" className="stack" style={{ gap: 10, marginTop: 10 }}>
+                  {hidden('edit')}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    {[['code', 'Project number', p.code], ['name', 'Job name', p.name], ['company', 'Company', p.company], ['client_name', 'Contact name', p.client_name],
+                      ['email', 'Email', p.email], ['phone', 'Phone', p.phone], ['total', 'Contract total', p.total != null ? String(Number(p.total)) : '']].map(([key, l, v]) => (
+                      <label key={key} className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">{l}</span><input name={key} className="fi" defaultValue={v || ''} required={key === 'name'} /></label>
+                    ))}
+                    <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Goes out by</span>
+                      <select name="exit" className="fi" defaultValue={p.exit || ''}><option value="">—</option><option>Client Pickup</option><option>Delivery</option><option>Installation</option><option>Crated Shipment</option></select>
+                    </label>
+                    <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Kickoff</span><input type="date" name="kickoff" className="fi" defaultValue={iso(p.kickoff)} /></label>
+                    <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Deadline</span><input type="date" name="deadline" className="fi" defaultValue={iso(p.deadline)} /></label>
+                  </div>
+                  <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Project address</span><input name="address" className="fi" defaultValue={p.address || ''} /></label>
+                  <div className="sub" style={{ fontSize: 12 }}>The time clock shows this job as "{p.code || 'number'} - {p.company || p.client_name || 'Company'} | {p.name}" and updates within 5 minutes. Changes are logged.</div>
+                  <div style={{ display: 'flex', gap: 8 }}><button className="btn tight solid">Save changes</button></div>
+                </form>
+              ) : (
+                <form method="post" action="/api/projects" className="stack" style={{ gap: 8, marginTop: 10 }}>{hidden('unlock')}
+                  <span className="sub" style={{ fontSize: 13 }}>Type your password to show the contract amounts and edit the details for {10} minutes.</span>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <input type="password" name="password" className="fi" required autoComplete="current-password" aria-label={`Password for ${who}`} placeholder="Your password" style={{ flex: 1 }} />
+                    <button className="btn tight solid">Unlock 10 min</button>
+                  </div>
+                </form>
+              )}
             </details>
           </section>
-
-          {pr ? (
-            <>
-              <section className="box">
-                <h2 style={{ fontSize: 16 }}>Scope of work</h2>
-                <div style={{ display: 'grid', gap: 10 }}>
-                  {pr.v.lines.map((l) => (
-                    <div key={l.id} style={{ display: 'grid', gridTemplateColumns: '28px 1fr auto', gap: 8, fontSize: 13.5 }}>
-                      <span className="sub">{l.qty}</span>
-                      <div><div style={{ fontWeight: 500 }}>{l.title}</div>{l.bullets.length > 0 && <ul style={{ margin: '4px 0 0', paddingLeft: 16, color: 'var(--mute)' }}>{l.bullets.map((b, i) => <li key={i}>{b}</li>)}</ul>}</div>
-                      <span>{money(l.price)}</span>
-                    </div>
-                  ))}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--line)', paddingTop: 8, fontSize: 13.5 }}><span>Total{pr.v.tax ? ' incl. tax' : ''}</span><b style={{ fontWeight: 500 }}>{money(pr.v.total)}</b></div>
-                  <div className="sub" style={{ fontSize: 12.5 }}>{pr.v.payments.map((x) => `${x.label} ${money(x.amount)}`).join(' · ')}</div>
-                </div>
-              </section>
-              {(pr.hours.length > 0 || pr.internalNotes) && (
-                <section className="box">
-                  <h2 style={{ fontSize: 16 }}>Hours estimate and internal notes</h2>
-                  {pr.hours.filter((h) => h.label || h.hrs).map((h) => <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5 }}><span>{h.label}</span><span>{h.hrs} h</span></div>)}
-                  {pr.internalNotes && <div style={{ whiteSpace: 'pre-wrap', fontSize: 13.5 }}>{pr.internalNotes}</div>}
-                </section>
-              )}
-            </>
-          ) : (
-            <div className="sub" style={{ fontSize: 13 }}>No proposal in the app for this job{p.monday_id ? ' (imported from Monday). Its details are on the Monday link above.' : '.'}</div>
+          {pr && (pr.hours.length > 0 || pr.internalNotes) && (
+            <section className="box">
+              <h2 style={{ fontSize: 16 }}>Hours estimate and internal notes</h2>
+              {pr.hours.filter((h) => h.label || h.hrs).map((h) => <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5 }}><span>{h.label}</span><span>{h.hrs} h</span></div>)}
+              {pr.internalNotes && <div style={{ whiteSpace: 'pre-wrap', fontSize: 13.5 }}>{pr.internalNotes}</div>}
+            </section>
           )}
+          {!pr && <div className="sub" style={{ fontSize: 13 }}>No proposal in the app for this job{p.monday_id ? ' (imported from Monday).' : '.'}</div>}
         </div>
       </div>
     </div>

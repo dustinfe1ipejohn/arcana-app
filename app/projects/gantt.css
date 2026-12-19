@@ -50,3 +50,16 @@
 .rr .fi { min-height: 34px; padding: 4px 8px; font-size: 13px; }
 .rr.off { opacity: .45; }
 .gt-bar.out .gt-bt { position: absolute; left: 100%; color: var(--ink); text-shadow: none; padding-left: 6px; }
+
+/* Deposit paid line, due window, approval diamonds */
+.gt-line.dep { border-left: 2px dashed #14213D; }
+.gt-due { position: absolute; top: 40px; bottom: 0; background: rgba(242,193,78,.16); border-left: 1px dashed #D9A441; border-right: 1px dashed #D9A441; }
+.gt-line-k.dep { border-top: 2px dashed #14213D; }
+.gt-due-k { display: inline-block; width: 14px; height: 10px; background: rgba(242,193,78,.35); border: 1px dashed #D9A441; vertical-align: middle; margin-right: 4px; }
+.gt-dia-k { display: inline-block; width: 9px; height: 9px; background: #fff; border: 2px solid #6A5ACD; transform: rotate(45deg); vertical-align: middle; margin-right: 6px; }
+.gt-bar.ph-approval { background: transparent; border: 1.5px solid #6A5ACD; color: #3D2F8F; }
+.gt-bar.ph-approval .gt-bt { text-shadow: none; }
+.gt-bar.ph-approval.out .gt-bt { color: var(--ink); }
+.gt-dia { position: absolute; right: -8px; top: 4px; width: 13px; height: 13px; background: #fff; border: 2.5px solid #6A5ACD; transform: rotate(45deg); box-sizing: border-box; z-index: 2; }
+.gt-bar.ph-approval.done .gt-dia { background: #6A5ACD; }
+.gt-bar.ph-approval.out .gt-bt { padding-left: 14px; }

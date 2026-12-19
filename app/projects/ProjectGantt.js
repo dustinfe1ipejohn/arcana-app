@@ -124,6 +124,7 @@ export default function ProjectGantt({ initial }) {
                   title={`${t.title}\n${fmt(t.start)} – ${fmt(t.end)} · ${work(t.start, t.end)} work days${t.ghost ? '' : '\nDrag to move · drag an edge to change the dates (later tasks move with it)'}`}
                   onPointerDown={(e) => startDrag(e, t0, 'move')}>
                   {!t.ghost && <span className="gt-h l" onPointerDown={(e) => startDrag(e, t0, 'start')} />}
+                  {t.phase === 'approval' && <span className="gt-dia" aria-hidden="true" />}
                   <span className="gt-bt">{t.title} · {work(t.start, t.end)}d</span>
                   {!t.ghost && <span className="gt-h r" onPointerDown={(e) => startDrag(e, t0, 'end')} />}
                 </div>
@@ -131,6 +132,8 @@ export default function ProjectGantt({ initial }) {
             ];
           })}
           <div className="gt-lines" style={{ left: 240, width: days.length * W }} aria-hidden="true">
+            {s.target && <span className="gt-due" style={{ left: x(plus(s.target, -13)), width: 14 * W }} title="Due window: the last two weeks of the proposal's timeline" />}
+            {p.deposit && p.deposit >= from && p.deposit <= to && <span className="gt-line dep" style={{ left: x(p.deposit) + W / 2 }} title="Deposit paid" />}
             {today >= from && today <= to && <span className="gt-line now" style={{ left: x(today) + W / 2 }} />}
             {s.target && <span className="gt-line target" style={{ left: x(s.target) + W }} title="End of the proposal window" />}
             {p.deadline && p.deadline >= from && p.deadline <= to && <span className="gt-line dl" style={{ left: x(p.deadline) + W }} title="Deadline" />}
@@ -139,6 +142,9 @@ export default function ProjectGantt({ initial }) {
       </div>
       <div className="gt-key">
         <span><i className="gt-line-k now" /> today</span>
+        {p.deposit && <span><i className="gt-line-k dep" /> deposit paid {fmt(p.deposit)}</span>}
+        {s.target && <span><i className="gt-due-k" /> due window</span>}
+        <span><i className="gt-dia-k" /> client approval</span>
         <span><i className="gt-line-k target" /> end of the {p.timeline || '4 to 6 weeks'} window</span>
         {p.deadline && <span><i className="gt-line-k dl" /> deadline</span>}
       </div>
