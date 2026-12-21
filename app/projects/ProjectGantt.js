@@ -15,6 +15,8 @@ const todayNY = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_
 export default function ProjectGantt({ initial }) {
   const [s, setS] = useState(initial);
   const [err, setErr] = useState('');
+  // Rebuild asks on the page itself (a browser pop-up is easy to miss on a phone, and some browsers block it).
+  const [askRebuild, setAskRebuild] = useState(false);
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(null); // { id, mode, x0, start, end, dx }
   const W = 24;
@@ -80,7 +82,14 @@ export default function ProjectGantt({ initial }) {
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {s.tasks.length > 0 && <button type="button" className="btn tight" disabled={busy} onClick={() => call({ op: 'add', start: today, phase: 'fab' })}>+ Task</button>}
-          {s.tasks.length > 0 && <button type="button" className="btn tight" disabled={busy} onClick={() => { if (confirm('Rebuild the schedule from the job questions? Finished tasks stay; everything else is replaced, including your edits.')) call({ op: 'build' }); }}>Rebuild from questions</button>}
+          {s.tasks.length > 0 && !askRebuild && <button type="button" className="btn tight" disabled={busy} onClick={() => setAskRebuild(true)}>Rebuild from questions</button>}
+          {s.tasks.length > 0 && askRebuild && (
+            <span role="group" aria-label="Confirm rebuild" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span className="sub" style={{ fontSize: 12.5 }}>Replace the schedule? Finished tasks stay; your edits go.</span>
+              <button type="button" className="btn tight solid" disabled={busy} onClick={async () => { setAskRebuild(false); await call({ op: 'build' }); }}>Yes, rebuild</button>
+              <button type="button" className="btn tight" onClick={() => setAskRebuild(false)}>Cancel</button>
+            </span>
+          )}
           <a className="btn tight" href="/projects/rules">Rules</a>
         </div>
       </div>
