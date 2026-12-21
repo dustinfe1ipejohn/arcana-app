@@ -61,8 +61,18 @@ export default async function Projects({ searchParams }) {
   const sel = /^\d+$/.test(sp.sel || '') ? await getProject(Number(sp.sel)) : null;
   const sched = sel ? await schedule(sel.id) : null;
   // The phone log (quick log on log.arcana.work and the Log page) for this job, newest first.
-  const notes = sel ? (await query(`select id, at, who, source, status, body, tags, to_char(due_date, 'YYYY-MM-DD') as due from log_notes where thread_kind = 'project' and thread_id = $1 order by at desc limit 60`, [sel.id])).rows : [];
-  const wide = sp.wide !== '0';
+  const notes = sel ? (await query(`select id, cid, event_id, at, who, source, status, body, tags, photo_kind, to_char(due_date, 'YYYY-MM-DD') as due from log_notes where thread_kind = 'project' and thread_id = $1 order by at desc limit 60`, [sel.id])).rows : [];
+  // Photos posted from the phone's Photos tab, shown as previews on their note in the project log.
+  const photos = sel ? (await query(`select id, note_cid, at, who, photo_kind from log_photos where thread_kind = 'project' and thread_id = $1 order by at desc limit 120`, [sel.id])).rows : [];
+  // Opens at half width; the maximize button in the card's header switches to full width.
+  const wide = sp.wide === '1';
+  // Activity over the last 14 days (notes, photos, changes) decides the order of the list.
+  const act = Object.fromEntries((await query(`select project_id, count(*)::int as n, max(at) as last from (
+      select thread_id as project_id, at from log_notes where thread_kind = 'project' and at > now() - interval '14 days'
+      union all select thread_id, at from log_photos where thread_kind = 'project' and at > now() - interval '14 days'
+      union all select project_id, at from project_events e where at > now() - interval '14 days'
+        and not exists (select 1 from log_notes n where n.event_id = e.id)
+    ) a group by project_id`)).rows.map((r) => [r.project_id, r]));
   // Files behind each milestone, from the job's Dropbox folder.
   const files = {};
   if (sel?.dropbox_folder && (await dropboxReady().catch(() => false))) {
@@ -73,9 +83,9 @@ export default async function Projects({ searchParams }) {
     files.signed = (await listIntake(sel.dropbox_folder).catch(() => [])).filter((f) => /_signed\.pdf$/i.test(f.name))
       .map((f) => ({ name: f.name, href: `/api/projects/files?id=${sel.id}&path=${encodeURIComponent(f.name)}`, meta: 'PDF' }));
   }
-  const list = rows.map((p) => ({ ...p, b: badges(p, today) }))
-    .sort((x, y) => Number(x.stage === 'done') - Number(y.stage === 'done') || Number(x.hold) - Number(y.hold)
-      || (RANK[x.b[0]?.level] ?? 9) - (RANK[y.b[0]?.level] ?? 9) || String(x.deadline || '9').localeCompare(String(y.deadline || '9')));
+  // Busiest jobs first; jobs on hold always at the bottom.
+  const list = rows.map((p) => ({ ...p, b: badges(p, today), act: act[p.id]?.n || 0, actLast: act[p.id]?.last ? new Date(act[p.id].last).getTime() : 0 }))
+    .sort((x, y) => Number(!!x.hold) - Number(!!y.hold) || y.act - x.act || y.actLast - x.actLast || String(x.deadline || '9').localeCompare(String(y.deadline || '9')));
   const n = (lvl) => list.filter((p) => p.b.some((b) => b.level === lvl)).length;
   return (
     <>
@@ -104,7 +114,7 @@ export default async function Projects({ searchParams }) {
             </div>
             <div className="prow-b">
               {p.b.map((b, k) => <span key={k} className={`badge ${b.level}`}>{b.text}</span>)}
-              <span className="prow-meta">{[p.total ? (unlocked > 0 ? money(Number(p.total)) : '$ ••••') : '', EXIT[p.exit] || ''].filter(Boolean).join(' · ')}</span>
+              <span className="prow-meta">{[p.act ? `${p.act} update${p.act === 1 ? '' : 's'} in 14 days` : 'quiet 14 days', p.total ? (unlocked > 0 ? money(Number(p.total)) : '$ ••••') : '', EXIT[p.exit] || ''].filter(Boolean).join(' · ')}</span>
             </div>
           </a>
         ))}
@@ -114,7 +124,7 @@ export default async function Projects({ searchParams }) {
       {(sel || sp.new) && (
         <>
           <a href="/projects" className="pb-scrim" aria-label="Close" />
-          <aside className={`side pb-pane${wide && sel ? ' wide' : ''}`}>{sel ? <Pane p={sel} sched={sched} notes={notes} wide={wide} files={files} unlocked={unlocked} who={who} /> : <NewProject />}</aside>
+          <aside className={`side pb-pane${wide && sel ? ' wide' : ''}`}>{sel ? <Pane p={sel} sched={sched} notes={notes} photos={photos} wide={wide} files={files} unlocked={unlocked} who={who} /> : <NewProject />}</aside>
         </>
       )}
     </>
@@ -124,7 +134,7 @@ export default async function Projects({ searchParams }) {
 // Tag and person colors, shared by the log on the card. Blue and orange belong to the partners only.
 const TAG_COLORS = {
   Client: ['#5B3FB8', '#EEE9FB'], Material: ['#1F7A4D', '#E4F4EA'], Drawings: ['#0F6E80', '#E1F2F5'], Delivery: ['#B23A15', '#FBE7E0'],
-  Quote: ['#8A5A00', '#FBF0D9'], Issue: ['#A3122B', '#FBE4E8'], 'Cash out': ['#4A5B12', '#EEF3DC'], Supplies: ['#5E5A55', '#EEEBE7'], Office: ['#5E5A55', '#EEEBE7'], 'To do': ['#7A3E8F', '#F4E7F8'],
+  Quote: ['#8A5A00', '#FBF0D9'], Delivered: ['#14213D', '#E3E7F0'], Issue: ['#A3122B', '#FBE4E8'], 'Cash out': ['#4A5B12', '#EEF3DC'], Supplies: ['#5E5A55', '#EEEBE7'], Office: ['#5E5A55', '#EEEBE7'], 'To do': ['#7A3E8F', '#F4E7F8'],
 };
 const PERSON_COLORS = [['#2F5FC4', '#E8EEFB'], ['#C2582B', '#FCEDE5'], ['#0F7C72', '#E0F2EF'], ['#7A3E8F', '#F4E7F8']];
 const SRC = { voice: 'Voice', text: 'Phone', web: 'Computer', photo: 'Photo' };
@@ -153,7 +163,7 @@ function milestones(p, sched, files) {
   return ms.map((m) => ({ ...m, files: m.slot ? files[m.slot] || [] : [] }));
 }
 
-function Pane({ p, sched, notes, wide, files, unlocked, who }) {
+function Pane({ p, sched, notes, photos, wide, files, unlocked, who }) {
   const pr = p.proposal;
   const hidden = (op) => <><input type="hidden" name="id" value={p.id} /><input type="hidden" name="op" value={op} /></>;
   const shown = (v) => (unlocked > 0 ? v : MASK);
@@ -168,11 +178,22 @@ function Pane({ p, sched, notes, wide, files, unlocked, who }) {
   const names = [...new Set([...people(), ...notes.map((n) => n.who), ...p.events.map((e) => e.who)].filter(Boolean))];
   const colors = Object.fromEntries(names.map((n, i) => [n, { fg: PERSON_COLORS[i % PERSON_COLORS.length][0], bg: PERSON_COLORS[i % PERSON_COLORS.length][1] }]));
   const redact = (body) => (unlocked > 0 ? body : String(body).replace(/(Contract(?: total)?:?\s*)\$?[\d,.]+(\s*→\s*\$?[\d,.]+)?/gi, '$1(hidden)'));
+  const KIND = { site: 'Site photos', sample: 'Sample photos', progress: 'Progress photos' };
+  const pic = (ph) => ({ id: ph.id, when: when(ph.at) });
+  const byNote = {};
+  for (const ph of photos) if (ph.note_cid) (byNote[ph.note_cid] ||= []).push(ph);
+  const noteCids = new Set(notes.map((n) => n.cid).filter(Boolean));
+  // Phone notes are also copied into the job's history; show each once.
+  const mirrored = new Set(notes.map((n) => n.event_id).filter(Boolean));
   const entries = [
-    ...notes.map((n) => ({ key: `n${n.id}`, at: new Date(n.at), who: n.who, src: SRC[n.source] || 'Phone', when: when(n.at), due: n.due ? dday(n.due) : '',
+    ...notes.map((n) => ({ key: `n${n.id}`, at: new Date(n.at), who: n.who, src: n.photo_kind ? KIND[n.photo_kind] || 'Photos' : SRC[n.source] || 'Phone', when: when(n.at), due: n.due ? dday(n.due) : '',
+      photos: (byNote[n.cid] || []).slice().reverse().map(pic),
       tags: (n.tags || []).map((t) => ({ n: t, fg: (TAG_COLORS[t] || TAG_COLORS.Supplies)[0], bg: (TAG_COLORS[t] || TAG_COLORS.Supplies)[1] })),
       body: n.status === 'ready' ? n.body : n.status === 'pending' ? 'Voice note, transcribing…' : 'Voice note (transcript failed)' })),
-    ...p.events.map((e, i) => ({ key: `e${i}`, at: new Date(e.at), who: e.who, src: 'App', when: when(e.at), due: '', tags: [], body: redact(e.body) })),
+    // Photos whose note isn't in the list (or that came without one) still show, grouped by note.
+    ...Object.values(photos.filter((ph) => !ph.note_cid || !noteCids.has(ph.note_cid)).reduce((g, ph) => { const k = ph.note_cid || `p${ph.id}`; (g[k] ||= []).push(ph); return g; }, {}))
+      .map((g) => ({ key: `ph${g[0].id}`, at: new Date(g[0].at), who: g[0].who, src: KIND[g[0].photo_kind] || 'Photos', when: when(g[0].at), due: '', tags: [], body: '', photos: g.slice().reverse().map(pic) })),
+    ...p.events.filter((e) => !mirrored.has(e.id)).map((e) => ({ key: `e${e.id}`, at: new Date(e.at), who: e.who, src: 'App', when: when(e.at), due: '', tags: [], body: redact(e.body) })),
   ].sort((a, b) => b.at - a.at).map(({ at: _a, ...e }) => e);
   const mailQ = [p.code, p.code ? `label:arcana-${p.code}` : '', p.email ? `from:${p.email}` : ''].filter(Boolean).join(' OR ');
   const lines = pr?.v.lines || [];
@@ -205,9 +226,13 @@ function Pane({ p, sched, notes, wide, files, unlocked, who }) {
                   </form>
                 </details>
               )}
-              <form method="post" action="/api/projects">{hidden('stage')}<button name="to" value="done" className="btn tight pc-hbtn">Mark delivered</button></form>
             </>
           )}
+          <a href={`/projects?sel=${p.id}${wide ? '' : '&wide=1'}`} className="pc-max" aria-label={wide ? 'Half width' : 'Full width'} title={wide ? 'Half width' : 'Full width'}>
+            {wide
+              ? <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" /></svg>
+              : <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>}
+          </a>
           <a href="/projects" aria-label="Close" className="pc-close">×</a>
         </div>
         {p.hold && <div className="pc-holdline">On hold: {p.hold_note}</div>}
@@ -272,7 +297,6 @@ function Pane({ p, sched, notes, wide, files, unlocked, who }) {
       <section className="box" style={{ gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
           <h2 style={{ fontSize: 16 }}>Schedule</h2>
-          <a href={`/projects?sel=${p.id}${wide ? '&wide=0' : ''}`} className="sub" style={{ fontSize: 13 }}>{wide ? 'Half screen' : 'Full width ↔'}</a>
         </div>
         <ProjectGantt key={p.id} initial={sched} />
       </section>
