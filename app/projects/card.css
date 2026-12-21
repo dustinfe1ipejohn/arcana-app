@@ -88,3 +88,13 @@
   .ms { flex-direction: row; text-align: left; gap: 10px; }
   .ms-pop { left: 0; transform: none; width: min(320px, 90vw); }
 }
+
+.pc-max { color: #fff; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid rgba(255,255,255,.6); border-radius: 2px; }
+.pc-max:hover { background: rgba(255,255,255,.12); }
+.pl-photos { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.pl-ph { display: flex; flex-direction: column; gap: 3px; text-decoration: none; color: var(--mute); font-size: 11px; width: 120px; }
+.pl-ph img { width: 120px; height: 90px; object-fit: cover; border-radius: 3px; border: 1px solid var(--line); background: #F1EFEC; display: block; }
+.pl-ph:hover img { border-color: var(--line2); filter: brightness(.95); }
+/* Half width: Job details above the log, one column. */
+.pb-pane:not(.wide) .pb-grid { grid-template-columns: 1fr; }
+.pb-pane:not(.wide) .pb-grid > .box:first-child { order: 2; }

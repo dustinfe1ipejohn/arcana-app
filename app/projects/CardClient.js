@@ -134,7 +134,17 @@ export function ProjectLog({ entries, colors }) {
                 {e.tags.map((t) => <span key={t.n} className="pl-tag" style={{ color: t.fg, background: t.bg }}>{t.n}</span>)}
                 {e.due && <span className="pl-tag" style={{ color: '#9A4421', background: '#FDF0E8' }}>Due {e.due}</span>}
               </div>
-              <div className="pl-body">{e.body}</div>
+              {e.body ? <div className="pl-body">{e.body}</div> : null}
+              {e.photos?.length > 0 && (
+                <div className="pl-photos">
+                  {e.photos.map((ph) => (
+                    <a key={ph.id} href={`/api/log/photo?id=${ph.id}&full=1`} target="_blank" rel="noopener" className="pl-ph">
+                      <img src={`/api/log/photo?id=${ph.id}`} alt={`Photo from ${e.who || 'the log'}, ${ph.when}`} loading="lazy" />
+                      <span>{ph.when}</span>
+                    </a>
+                  ))}
+                </div>
+              )}
             </li>
           );
         })}
