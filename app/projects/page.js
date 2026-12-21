@@ -325,6 +325,7 @@ function Pane({ p, sched, notes, wide, files, unlocked, who }) {
                     <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Goes out by</span>
                       <select name="exit" className="fi" defaultValue={p.exit || ''}><option value="">—</option><option>Client Pickup</option><option>Delivery</option><option>Installation</option><option>Crated Shipment</option></select>
                     </label>
+                    <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Deposit paid</span><input type="date" name="deposit_at" className="fi" defaultValue={p.deposit_at ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(p.deposit_at)) : ''} /></label>
                     <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Kickoff</span><input type="date" name="kickoff" className="fi" defaultValue={iso(p.kickoff)} /></label>
                     <label className="stack" style={{ gap: 4, fontSize: 13 }}><span className="sub">Deadline</span><input type="date" name="deadline" className="fi" defaultValue={iso(p.deadline)} /></label>
                   </div>
