@@ -79,7 +79,6 @@ export function UploadDrop({ id, slot, what, can }) {
   const send = async (files) => {
     files = [...files].slice(0, 20);
     if (!files.length) return;
-    if (!can) { setState('This job has no Dropbox folder yet.'); return; }
     setState('busy');
     try {
       const r = await fetch('/api/projects/files', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, slot, names: files.map((f) => f.name) }) });

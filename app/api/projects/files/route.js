@@ -1,6 +1,6 @@
 import { currentUser } from '../../../../lib/auth.js';
 import { query } from '../../../../lib/db.js';
-import { SLOTS } from '../../../../lib/projects.js';
+import { SLOTS, ensureProjectFolder } from '../../../../lib/projects.js';
 import { downloadFile, uploadLinksTo } from '../../../../lib/dropbox.js';
 
 const TYPES = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', glb: 'model/gltf-binary', txt: 'text/plain' };
@@ -36,9 +36,11 @@ export async function POST(req) {
   const b = await req.json().catch(() => ({}));
   const slot = SLOTS[b.slot];
   const names = Array.isArray(b.names) ? b.names.map(String).filter(Boolean).slice(0, 20) : [];
-  const root = Number.isInteger(Number(b.id)) ? await folderOf(Number(b.id)) : null;
   if (!slot?.upload || !names.length) return Response.json({ error: 'Nothing to upload.' }, { status: 400 });
-  if (!root) return Response.json({ error: 'This job has no Dropbox folder yet.' }, { status: 400 });
+  let root = null;
+  try { root = Number.isInteger(Number(b.id)) ? await ensureProjectFolder(Number(b.id), await currentUser()) : null; }
+  catch (e) { return Response.json({ error: e.message }, { status: 400 }); }
+  if (!root) return Response.json({ error: 'That project no longer exists.' }, { status: 400 });
   try {
     return Response.json({ links: await uploadLinksTo(`${root}/${slot.dir}`, names) });
   } catch (e) {
