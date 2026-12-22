@@ -33,7 +33,7 @@ export async function POST(req) {
     return withCookie(`${MONEY_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
   }
   // Change orders change what the client owes: they need the same 10-minute password unlock as the contract amounts.
-  if (['co_add', 'co_edit', 'final_invoiced'].includes(String(f.get('op'))) && !(await moneyLeft(who))) {
+  if (['co_add', 'co_edit', 'final_invoiced', 'final_create'].includes(String(f.get('op'))) && !(await moneyLeft(who))) {
     return ajax ? Response.json({ error: 'Unlock the amounts first (Edit details → password).' }, { status: 403 }) : go('err', 'Unlock the amounts first: Edit details → your password.');
   }
   try {

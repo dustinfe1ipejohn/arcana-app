@@ -202,6 +202,7 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos }) {
   const balance = pr?.v.payments.find((x) => x.key === 'B') || null;
   const coSub = cos.reduce((a, c) => a + c.amount, 0);
   const coTax = pr && !pr.d.taxExempt ? Math.round(coSub * NYC_TAX * 100) / 100 : 0;
+  const canQbo = !!(pr?.qboInvoiceId && p.code && balance);
   const finalTotal = Math.round(((balance?.amount || 0) + coSub + coTax) * 100) / 100;
 
   return (
@@ -365,7 +366,7 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos }) {
               </span>
               {pr && <><span className="sub">With tax</span><span>{shown(money(pr.v.total))}</span>
                 <span className="sub">Payments</span><span style={{ fontSize: 13 }}>{pr.v.payments.map((x) => `${x.label} ${shown(money(x.amount))}`).join(' · ')}</span></>}
-              {(cos.length > 0 || p.final_invoiced_at) && <><span className="sub">Final invoice</span>
+              {(cos.length > 0 || p.final_invoiced_at || canQbo) && <><span className="sub">Final invoice</span>
                 <div className="stack" style={{ gap: 4, fontSize: 13 }}>
                   {balance && <div className="co-line"><span>Balance per proposal</span><span>{shown(money(balance.amount))}</span></div>}
                   {cos.map((c) => (
@@ -387,13 +388,31 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos }) {
                   ))}
                   {coTax > 0 && <div className="co-line"><span className="sub">Tax on change orders</span><span>{shown(money(coTax))}</span></div>}
                   <div className="co-line" style={{ fontWeight: 500, borderTop: '1px solid var(--line)', paddingTop: 4 }}><span>{balance ? 'Final invoice total' : 'Change orders total'}</span><span>{shown(money(finalTotal))}</span></div>
-                  {unlocked > 0 && (
-                    <form method="post" action="/api/projects" style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>{hidden('final_invoiced')}
-                      {p.final_invoiced_at
-                        ? <><span className="sub">Issued {day(p.final_invoiced_at)}</span><button name="undo" value="1" className="btn tight">Not sent yet</button></>
-                        : <><button className="btn tight">Final invoice issued</button><span className="sub" style={{ fontSize: 12 }}>Stops storage. Make it in QuickBooks with these lines.</span></>}
+                  {p.final_qbo_id ? (
+                    <div className="sub" style={{ fontSize: 12 }}>
+                      Invoice {p.final_qbo_no} made in QuickBooks {day(p.final_invoiced_at)}{p.final_qbo_total != null ? ` · ${shown(money(Number(p.final_qbo_total)))} with tax` : ''} · not emailed by the app ·{' '}
+                      <a href={`https://app.qbo.intuit.com/app/invoice?txnId=${encodeURIComponent(p.final_qbo_id)}`} target="_blank" rel="noreferrer">Open in QuickBooks ↗</a>
+                    </div>
+                  ) : unlocked > 0 && (p.final_invoiced_at ? (
+                    <form method="post" action="/api/projects" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>{hidden('final_invoiced')}
+                      <span className="sub">Issued by hand {day(p.final_invoiced_at)}</span><button name="undo" value="1" className="btn tight">Not sent yet</button>
                     </form>
-                  )}
+                  ) : canQbo ? (
+                    <div className="stack" style={{ gap: 6 }}>
+                      <details className="co-line-d">
+                        <summary className="btn tight solid" style={{ display: 'inline-flex' }}>Create invoice B in QuickBooks</summary>
+                        <form method="post" action="/api/projects" className="stack" style={{ gap: 6, padding: '8px 0' }}>{hidden('final_create')}
+                          <span style={{ fontSize: 13 }}>Creates <b>{p.code}-B</b> for the balance{cos.length ? ` + ${cos.length} change order${cos.length === 1 ? '' : 's'}` : ''}, about {shown(money(finalTotal))} (QuickBooks works out the tax), billed to the same customer as the deposit invoice. It is <b>not emailed</b>: send it from QuickBooks. Storage stops counting and no more change orders can be added.</span>
+                          <div><button className="btn tight solid">Yes, create {p.code}-B</button></div>
+                        </form>
+                      </details>
+                      <form method="post" action="/api/projects">{hidden('final_invoiced')}<button className="btn tight" style={{ fontSize: 12 }}>Made it by hand? Mark issued</button></form>
+                    </div>
+                  ) : (
+                    <form method="post" action="/api/projects" style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>{hidden('final_invoiced')}
+                      <button className="btn tight">Final invoice issued</button><span className="sub" style={{ fontSize: 12 }}>This job's deposit wasn't invoiced by the app: make B by hand in QuickBooks with these lines, then mark it here (stops storage).</span>
+                    </form>
+                  ))}
                 </div></>}
               <span className="sub">Deposit</span><span>{p.deposit_at ? day(p.deposit_at) : '—'}</span>
               <span className="sub">Kickoff</span><span>{p.kickoff ? dday(p.kickoff) : '—'}</span>
