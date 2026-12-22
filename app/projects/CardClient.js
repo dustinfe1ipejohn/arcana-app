@@ -162,3 +162,64 @@ export function MoneyTimer({ seconds }) {
   }, []);
   return <span className="pc-pill ok">Visible · hides in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>;
 }
+
+// Next steps: the project's to-do list. Drag (or ↑ ↓) to reorder, tick when done, assign to someone on the team.
+// Steps also arrive from notes: say or type "next steps …" in the project log.
+export function NextSteps({ id, initial, team }) {
+  const [items, setItems] = useState(initial);
+  const [err, setErr] = useState('');
+  const [text, setText] = useState('');
+  const [drag, setDrag] = useState(null);
+  const [edit, setEdit] = useState(null);
+  const run = async (fields, next) => {
+    const prev = items; if (next) setItems(next); setErr('');
+    try { await post({ id, ...fields }); } catch (e) { setItems(prev); setErr(e.message); }
+  };
+  const open = items.filter((t) => !t.done);
+  const done = items.filter((t) => t.done);
+  const reorder = (list) => { const next = [...list, ...done]; run({ op: 'todo_move', order: list.map((t) => t.id).join(',') }, next); };
+  const move = (from, to) => { if (to < 0 || to >= open.length || from === to) return; const l = [...open]; const [x] = l.splice(from, 1); l.splice(to, 0, x); reorder(l); };
+  const add = async (e) => {
+    e.preventDefault(); const body = text.trim(); if (!body) return;
+    setErr('');
+    try { await post({ id, op: 'todo_add', body }); setText(''); window.location.reload(); } catch (x) { setErr(x.message); }
+  };
+  const row = (t, i, isOpen) => (
+    <li key={t.id} className={`ns-row${t.done ? ' done' : ''}${drag === i && isOpen ? ' drag' : ''}`}
+      draggable={isOpen} onDragStart={() => setDrag(i)} onDragEnd={() => setDrag(null)}
+      onDragOver={(e) => { if (isOpen && drag != null) e.preventDefault(); }}
+      onDrop={(e) => { e.preventDefault(); if (isOpen && drag != null) move(drag, i); setDrag(null); }}>
+      {isOpen && <span className="ns-grip" aria-hidden="true">⋮⋮</span>}
+      <input type="checkbox" aria-label={`Done: ${t.body}`} checked={t.done}
+        onChange={(e) => run({ op: 'todo_done', todo: t.id, done: e.target.checked ? '1' : '0' }, items.map((x) => (x.id === t.id ? { ...x, done: e.target.checked } : x)))} />
+      {edit === t.id
+        ? <input className="fi ns-edit" autoFocus defaultValue={t.body} aria-label="Edit step"
+            onBlur={(e) => { const b = e.target.value.trim(); setEdit(null); if (b && b !== t.body) run({ op: 'todo_edit', todo: t.id, body: b }, items.map((x) => (x.id === t.id ? { ...x, body: b } : x))); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setEdit(null); }} />
+        : <button type="button" className="ns-body" onClick={() => setEdit(t.id)} title="Click to edit">{t.body}</button>}
+      <select className="ns-who" aria-label={`Assign: ${t.body}`} value={t.assignee || ''}
+        onChange={(e) => run({ op: 'todo_assign', todo: t.id, assignee: e.target.value }, items.map((x) => (x.id === t.id ? { ...x, assignee: e.target.value || null } : x)))}>
+        <option value="">Unassigned</option>
+        {[...new Set([...(t.assignee ? [t.assignee] : []), ...team])].map((n) => <option key={n} value={n}>{n}</option>)}
+      </select>
+      {isOpen && <span className="ns-mv">
+        <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, i - 1)}>↑</button>
+        <button type="button" aria-label="Move down" disabled={i === open.length - 1} onClick={() => move(i, i + 1)}>↓</button>
+      </span>}
+      <button type="button" className="ns-del" aria-label={`Delete: ${t.body}`} onClick={() => { if (window.confirm?.(`Delete "${t.body}"?`) !== false) run({ op: 'todo_del', todo: t.id }, items.filter((x) => x.id !== t.id)); }}>×</button>
+    </li>
+  );
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      {open.length === 0 && done.length === 0 && <div className="sub" style={{ fontSize: 13 }}>No steps yet. Say "next steps" in a voice note, or type them below.</div>}
+      {open.length > 0 && <ol className="ns-list">{open.map((t, i) => row(t, i, true))}</ol>}
+      <form onSubmit={add} className="ns-add">
+        <textarea className="fi" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Add steps, one per line" aria-label="Add steps, one per line"
+          onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) add(e); }} />
+        <button className="btn tight solid">Add</button>
+      </form>
+      {err && <div className="sub" role="alert" style={{ color: '#C8321E' }}>{err}</div>}
+      {done.length > 0 && <details><summary className="sub" style={{ cursor: 'pointer' }}>{done.length} done</summary><ol className="ns-list">{done.map((t, i) => row(t, i, false))}</ol></details>}
+    </div>
+  );
+}

@@ -98,3 +98,18 @@
 /* Half width: Job details above the log, one column. */
 .pb-pane:not(.wide) .pb-grid { grid-template-columns: 1fr; }
 .pb-pane:not(.wide) .pb-grid > .box:first-child { order: 2; }
+
+/* Next steps */
+.ns-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ns-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font-size: 14px; }
+.ns-row.drag { opacity: .45; }
+.ns-row.done .ns-body { color: var(--mute); text-decoration: line-through; }
+.ns-grip { cursor: grab; color: var(--mute); font-size: 12px; letter-spacing: -2px; user-select: none; }
+.ns-body { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 4px 2px; font: inherit; color: var(--ink); cursor: text; }
+.ns-edit { flex: 1; min-height: 32px; padding: 4px 8px; }
+.ns-who { font: inherit; font-size: 13px; border: 1px solid var(--line2); border-radius: 2px; padding: 4px 6px; background: #fff; max-width: 150px; }
+.ns-mv button, .ns-del { background: none; border: 0; cursor: pointer; color: var(--mute); font-size: 15px; padding: 4px 6px; min-width: 28px; min-height: 28px; }
+.ns-mv button:disabled { opacity: .3; cursor: default; }
+.ns-mv button:hover:not(:disabled), .ns-del:hover { color: var(--ink); }
+.ns-add { display: flex; gap: 8px; align-items: flex-start; }
+.ns-add textarea { flex: 1; min-height: 44px; }
