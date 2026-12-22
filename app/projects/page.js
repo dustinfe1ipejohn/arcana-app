@@ -4,7 +4,9 @@ import { dropboxReady, listIntake } from '../../lib/dropbox.js';
 import { money, CHECKS, NYC_TAX } from '../../lib/proposalModel.js';
 import Nav from '../Nav.js';
 import Msg from '../Msg.js';
-import { GmailButton, CopyPath, JobStatsEdit, UploadDrop, ProjectLog, MoneyTimer } from './CardClient.js';
+import { GmailButton, CopyPath, JobStatsEdit, UploadDrop, ProjectLog, MoneyTimer, NextSteps } from './CardClient.js';
+import { projectTodos } from '../../lib/todos.js';
+import { teamStatus } from '../../lib/team.js';
 import ProjectGantt from './ProjectGantt.js';
 import { schedule } from '../../lib/gantt.js';
 import { query } from '../../lib/db.js';
@@ -60,6 +62,8 @@ export default async function Projects({ searchParams }) {
   const today = new Date();
   const sel = /^\d+$/.test(sp.sel || '') ? await getProject(Number(sp.sel)) : null;
   const cos = sel ? await changeOrders(sel) : [];
+  const todos = sel ? await projectTodos(sel.id) : [];
+  const team = sel ? [...new Set([...people(), ...(await teamStatus()).map((t) => t.name)])] : [];
   const sched = sel ? await schedule(sel.id) : null;
   // The phone log (quick log on log.arcana.work and the Log page) for this job, newest first.
   const notes = sel ? (await query(`select id, cid, event_id, at, who, source, status, body, tags, photo_kind, to_char(due_date, 'YYYY-MM-DD') as due from log_notes where thread_kind = 'project' and thread_id = $1 order by at desc limit 60`, [sel.id])).rows : [];
@@ -125,7 +129,7 @@ export default async function Projects({ searchParams }) {
       {(sel || sp.new) && (
         <>
           <a href="/projects" className="pb-scrim" aria-label="Close" />
-          <aside className={`side pb-pane${wide && sel ? ' wide' : ''}`}>{sel ? <Pane p={sel} sched={sched} notes={notes} photos={photos} wide={wide} files={files} unlocked={unlocked} who={who} cos={cos} /> : <NewProject />}</aside>
+          <aside className={`side pb-pane${wide && sel ? ' wide' : ''}`}>{sel ? <Pane p={sel} sched={sched} notes={notes} photos={photos} wide={wide} files={files} unlocked={unlocked} who={who} cos={cos} todos={todos} team={team} /> : <NewProject />}</aside>
         </>
       )}
     </>
@@ -164,7 +168,7 @@ function milestones(p, sched, files) {
   return ms.map((m) => ({ ...m, files: m.slot ? files[m.slot] || [] : [] }));
 }
 
-function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos }) {
+function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos, todos, team }) {
   const pr = p.proposal;
   const hidden = (op) => <><input type="hidden" name="id" value={p.id} /><input type="hidden" name="op" value={op} /></>;
   const shown = (v) => (unlocked > 0 ? v : MASK);
@@ -331,6 +335,14 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos }) {
             })}
           </ol>
         </div>
+      </section>
+
+      <section className="box" style={{ gap: 10 }} aria-labelledby="h-next">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+          <h2 id="h-next" style={{ fontSize: 16 }}>Next steps</h2>
+          <span className="sub" style={{ fontSize: 12 }}>Say "next steps" in a voice note to add them</span>
+        </div>
+        <NextSteps key={p.id} id={p.id} initial={todos} team={team} />
       </section>
 
       <section className="box" style={{ gap: 10 }}>
