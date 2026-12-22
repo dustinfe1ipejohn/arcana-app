@@ -1,0 +1,33 @@
+/* 3D model review page: portal theme B (portal.css) plus the viewer and review controls. */
+.mr-tb { grid-template-columns: auto minmax(0, 1fr); }
+.mr-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.mr-opt { display: flex; gap: 12px; align-items: flex-start; width: 100%; padding: 14px; text-align: left; cursor: pointer; box-sizing: border-box;
+  background: #1D2533; border: 1px solid #3E4A5E; color: var(--ink); font: 300 14px/1.4 'DM Sans', sans-serif; box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 6px 18px rgba(0,0,0,.35); }
+.mr-opt b { font-weight: 500; }
+.mr-opt span span { font-size: 13px; color: var(--mute); }
+.mr-opt:hover { border-color: #8C99AD; }
+.mr-opt.on { background: #242E3F; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.mr-radio { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--faint); flex: none; margin-top: 1px; box-sizing: border-box; }
+.mr-opt.on .mr-radio { border: 6px solid var(--accent); }
+.mr-sign { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.mr-sheet { position: relative; aspect-ratio: 16 / 9; min-height: 320px; overflow: hidden; background: #FBFAF8; border: 1px solid #000; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+.mr-tl { position: absolute; top: 12px; left: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+.mr-tr { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; }
+.mr-bl { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: #55524F; background: rgba(255,255,255,.85); padding: 4px 8px; pointer-events: none; }
+.vb { font: 400 12px/1 'DM Sans', sans-serif; letter-spacing: .06em; text-transform: uppercase; min-height: 36px; min-width: 36px; padding: 0 10px; border: 1px solid #CFCCC7; background: rgba(255,255,255,.92); color: #231F20; cursor: pointer; }
+.vb:hover { border-color: #231F20; }
+.vb.on { background: #231F20; border-color: #231F20; color: #fff; }
+.portal aside .vb { background: #1D2533; color: var(--ink); border-color: var(--field); }
+.portal aside .vb:hover { border-color: var(--ink); }
+.mr-c { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line2); font-size: 14px; line-height: 1.45; }
+.mr-x { border: 0; background: transparent; color: var(--faint); cursor: pointer; font-size: 18px; min-width: 32px; min-height: 32px; }
+.mr-x:hover { color: var(--ink); }
+.printonly { display: none; }
+@media (max-width: 640px) { .mr-tr { top: auto; bottom: 10px; } .mr-tb { grid-template-columns: 1fr; } .mr-sheet { aspect-ratio: 4 / 5; } .mr-bl { display: none; } }
+@media print {
+  .noprint { display: none !important; }
+  .printonly { display: inline; }
+  .portal { background: #fff; color: #231F20; }
+  .mr-sheet { box-shadow: none; aspect-ratio: 16 / 9; break-inside: avoid; }
+  .portal .pnl { box-shadow: none; background: #fff; border-color: #ccc; color: #231F20; }
+}

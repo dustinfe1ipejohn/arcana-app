@@ -4,7 +4,8 @@ import { dropboxReady, listIntake } from '../../lib/dropbox.js';
 import { money, CHECKS, NYC_TAX } from '../../lib/proposalModel.js';
 import Nav from '../Nav.js';
 import Msg from '../Msg.js';
-import { GmailButton, CopyPath, JobStatsEdit, UploadDrop, ProjectLog, MoneyTimer, NextSteps } from './CardClient.js';
+import { GmailButton, CopyPath, JobStatsEdit, UploadDrop, ProjectLog, MoneyTimer, NextSteps, ModelShare } from './CardClient.js';
+import { ACTIONS as MODEL_ACTIONS, reviewsFor } from '../../lib/models.js';
 import { projectTodos } from '../../lib/todos.js';
 import { listStatus, statusFor } from '../../lib/progress.js';
 import { teamStatus } from '../../lib/team.js';
@@ -83,6 +84,8 @@ export default async function Projects({ searchParams }) {
     ) a group by project_id`)).rows.map((r) => [r.project_id, r]));
   // Files behind each milestone, from the job's Dropbox folder.
   const files = {};
+  // 3D model reviews shared with the client (links, status).
+  if (sel) files.reviews = (await reviewsFor(sel.id).catch(() => [])).map((r) => ({ ...r, label: r.status === 'open' ? (r.viewed_at ? 'opened, not signed' : 'not opened yet') : MODEL_ACTIONS[r.status]?.label }));
   if (sel?.dropbox_folder && (await dropboxReady().catch(() => false))) {
     await Promise.all(Object.entries(SLOTS).map(async ([k, v]) => {
       files[k] = (await listIntake(`${sel.dropbox_folder}/${v.dir}`).catch(() => [])).map((f) => ({ ...f, dir: v.dir }));
@@ -177,7 +180,12 @@ function milestones(p, sched, files) {
       links: [...(files.signed || []), ...(p.ref ? [{ name: 'Proposal', href: `/leads/${p.ref}/proposal`, meta: p.proposal ? `V${p.proposal.version}` : '' }] : [])] },
     { key: 'deposit', name: 'Deposit paid', sub: p.deposit_at ? day(p.deposit_at) : 'not yet', done: !!p.deposit_at },
   ];
-  if (k.drawings === 'By ARCANA') ms.push({ key: 'model', name: '3D model review', sub: 'for approval', appr: true, done: doneT(/model/i), slot: 'model', upload: 'the .glb model' });
+  const revs = files.reviews || [];
+  if (k.drawings === 'By ARCANA' || revs.length || (files.model || []).length) {
+    const last = revs[0];
+    ms.push({ key: 'model', name: '3D model review', sub: last ? `V${last.version} · ${last.label}` : 'for approval', appr: true,
+      done: doneT(/model/i) || revs.some((r) => r.status === 'ok' || r.status === 'mcn'), slot: 'model', upload: 'the .glb model', reviews: revs });
+  }
   if (k.samples === 'Samples Needed') ms.push({ key: 'samples', name: 'Samples submitted', sub: 'for approval', appr: true, done: doneT(/approval: samples/i), slot: 'samples', upload: 'sample photos' });
   if (k.drawings === 'By ARCANA') ms.push({ key: 'drawings', name: 'Shop drawings submitted', sub: 'for approval', appr: true, done: doneT(/approval: shop drawings/i), slot: 'drawings', upload: 'shop drawings (PDF, DWG, 3DM)' });
   if (k.mockup === 'In shop Mockup') ms.push({ key: 'mockup', name: 'Mockup', sub: 'for approval', appr: true, done: doneT(/approval: mockup/i) });
@@ -347,6 +355,8 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos, todos,
                         {m.files.map((f) => <a key={f.name} className="ms-file" href={`/api/projects/files?id=${p.id}&path=${encodeURIComponent(`${f.dir}/${f.name}`)}`} target="_blank" rel="noopener"><span>{f.name}</span><span className="m">{day(f.at)}</span></a>)}
                         {!m.files.length && !(m.links || []).length && !m.upload && <span className="sub" style={{ fontSize: 12.5 }}>Nothing here yet.</span>}
                         {m.upload && <UploadDrop id={p.id} slot={m.slot} what={m.upload} can={!!p.dropbox_folder} />}
+                        {m.key === 'model' && <ModelShare id={p.id} files={m.files.filter((f) => /\.(glb|gltf)$/i.test(f.name)).map((f) => f.name)} email={p.email || ''}
+                          reviews={(m.reviews || []).map((r) => ({ version: r.version, token: r.token, label: r.label, who: r.reviewer_name, n: Number(r.n), file: r.file_name }))} />}
                       </div>
                     </div>
                   ) : null}

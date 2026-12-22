@@ -223,3 +223,47 @@ export function NextSteps({ id, initial, team }) {
     </div>
   );
 }
+
+// 3D model review: share one of the job's .glb files with the client on a private link (/m/…), emailed when
+// an address is given, and see each version's status.
+export function ModelShare({ id, files, email, reviews }) {
+  const [file, setFile] = useState(files[0] || '');
+  const [to, setTo] = useState(email);
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    setBusy(true); setRes(null);
+    const r = await fetch('/api/projects/models', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, file, to }) })
+      .then((x) => x.json()).catch(() => ({ ok: false, error: 'No connection. Try again.' }));
+    setBusy(false); setRes(r);
+  };
+  const full = (l) => (l.startsWith('/') ? window.location.origin + l : l);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--line, #ddd)', paddingTop: 10, marginTop: 4 }}>
+      {reviews.map((r) => (
+        <a key={r.token} className="ms-file" href={`/m/${r.token}`} target="_blank" rel="noopener">
+          <span>Client review V{r.version}</span><span className="m">{r.label}{r.who ? ` · ${r.who}` : ''}{r.n ? ` · ${r.n} comment${r.n === 1 ? '' : 's'}` : ''}</span>
+        </a>
+      ))}
+      {files.length ? (
+        <>
+          <span className="sub" style={{ fontSize: 12 }}>Share for client review{reviews.length ? ` (as V${reviews[0].version + 1})` : ''}</span>
+          {files.length > 1 && <select className="fi" value={file} onChange={(e) => setFile(e.target.value)} aria-label="Model file">{files.map((f) => <option key={f}>{f}</option>)}</select>}
+          <input className="fi" type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="client@email.com (blank = link only)" aria-label="Email the link to" />
+          <button type="button" className="btn tight solid" disabled={busy || !file} onClick={share}>{busy ? 'Sharing…' : to.trim() ? `Share ${file.length > 26 ? 'model' : file} & email` : 'Create review link'}</button>
+          {res && !res.ok && <span className="msg err" style={{ margin: 0, fontSize: 12.5 }}>{res.error}</span>}
+          {res?.ok && (
+            <span style={{ fontSize: 12.5, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span>V{res.version} {res.emailed ? `emailed to ${to.trim()}` : 'link ready'}{!res.emailed && to.trim() ? ' (not emailed: preview site or Gmail not connected)' : ''}.</span>
+              <span style={{ display: 'flex', gap: 6 }}>
+                <a className="btn tight" href={res.link} target="_blank" rel="noopener">Open</a>
+                <button type="button" className="btn tight" onClick={() => { navigator.clipboard?.writeText(full(res.link)); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? 'Copied ✓' : 'Copy link'}</button>
+              </span>
+            </span>
+          )}
+        </>
+      ) : <span className="sub" style={{ fontSize: 12 }}>Upload the .glb above (Rhino: File → Export → glTF Binary), then share it for client review here.</span>}
+    </div>
+  );
+}
