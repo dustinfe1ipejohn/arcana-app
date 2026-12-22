@@ -1,7 +1,7 @@
 import { requireUser, people, moneyLeft } from '../../lib/auth.js';
-import { projectBoard, getProject, SLOTS, LOG_TAGS } from '../../lib/projects.js';
+import { projectBoard, getProject, SLOTS, LOG_TAGS, CO_KINDS, changeOrders } from '../../lib/projects.js';
 import { dropboxReady, listIntake } from '../../lib/dropbox.js';
-import { money, CHECKS } from '../../lib/proposalModel.js';
+import { money, CHECKS, NYC_TAX } from '../../lib/proposalModel.js';
 import Nav from '../Nav.js';
 import Msg from '../Msg.js';
 import { GmailButton, CopyPath, JobStatsEdit, UploadDrop, ProjectLog, MoneyTimer } from './CardClient.js';
@@ -59,6 +59,7 @@ export default async function Projects({ searchParams }) {
   const unlocked = await moneyLeft(who);
   const today = new Date();
   const sel = /^\d+$/.test(sp.sel || '') ? await getProject(Number(sp.sel)) : null;
+  const cos = sel ? await changeOrders(sel) : [];
   const sched = sel ? await schedule(sel.id) : null;
   // The phone log (quick log on log.arcana.work and the Log page) for this job, newest first.
   const notes = sel ? (await query(`select id, cid, event_id, at, who, source, status, body, tags, photo_kind, to_char(due_date, 'YYYY-MM-DD') as due from log_notes where thread_kind = 'project' and thread_id = $1 order by at desc limit 60`, [sel.id])).rows : [];
@@ -124,7 +125,7 @@ export default async function Projects({ searchParams }) {
       {(sel || sp.new) && (
         <>
           <a href="/projects" className="pb-scrim" aria-label="Close" />
-          <aside className={`side pb-pane${wide && sel ? ' wide' : ''}`}>{sel ? <Pane p={sel} sched={sched} notes={notes} photos={photos} wide={wide} files={files} unlocked={unlocked} who={who} /> : <NewProject />}</aside>
+          <aside className={`side pb-pane${wide && sel ? ' wide' : ''}`}>{sel ? <Pane p={sel} sched={sched} notes={notes} photos={photos} wide={wide} files={files} unlocked={unlocked} who={who} cos={cos} /> : <NewProject />}</aside>
         </>
       )}
     </>
@@ -163,7 +164,7 @@ function milestones(p, sched, files) {
   return ms.map((m) => ({ ...m, files: m.slot ? files[m.slot] || [] : [] }));
 }
 
-function Pane({ p, sched, notes, photos, wide, files, unlocked, who }) {
+function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos }) {
   const pr = p.proposal;
   const hidden = (op) => <><input type="hidden" name="id" value={p.id} /><input type="hidden" name="op" value={op} /></>;
   const shown = (v) => (unlocked > 0 ? v : MASK);
@@ -197,6 +198,11 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who }) {
   ].sort((a, b) => b.at - a.at).map(({ at: _a, ...e }) => e);
   const mailQ = [p.code, p.code ? `label:arcana-${p.code}` : '', p.email ? `from:${p.email}` : ''].filter(Boolean).join(' OR ');
   const lines = pr?.v.lines || [];
+  // Final invoice = the proposal's balance payment + every change order (taxed like the job).
+  const balance = pr?.v.payments.find((x) => x.key === 'B') || null;
+  const coSub = cos.reduce((a, c) => a + c.amount, 0);
+  const coTax = pr && !pr.d.taxExempt ? Math.round(coSub * NYC_TAX * 100) / 100 : 0;
+  const finalTotal = Math.round(((balance?.amount || 0) + coSub + coTax) * 100) / 100;
 
   return (
     <div className="pc stack" style={{ gap: 18 }}>
@@ -208,6 +214,38 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who }) {
         </div>
         <div className="pc-acts">
           {days != null && <span className="pc-days" title={`Deposit paid ${day(p.deposit_at)}`}><b>{days}</b> day{days === 1 ? '' : 's'} since deposit</span>}
+          {!p.final_invoiced_at && p.stage !== 'paid' && (
+            <details className="pc-pop">
+              <summary className="btn tight pc-hbtn" aria-label="Change order">C/O</summary>
+              <div className="pc-popc co-menu">
+                <span className="sub" style={{ fontSize: 12 }}>Change order · adds a line to the final invoice</span>
+                {unlocked > 0 ? Object.entries(CO_KINDS).map(([k, c]) => (
+                  <details key={k} className="co-item">
+                    <summary>{c.label}</summary>
+                    <form method="post" action="/api/projects" className="stack" style={{ gap: 6 }}>{hidden('co_add')}<input type="hidden" name="kind" value={k} />
+                      <label className="stack" style={{ gap: 3, fontSize: 12 }}><span className="sub">Line description</span><input name="description" className="fi" defaultValue={c.description} required placeholder="What it's for" /></label>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        {k === 'storage'
+                          ? <label className="stack" style={{ gap: 3, fontSize: 12, flex: 1 }}><span className="sub">Starts</span><input type="date" name="start_on" className="fi" defaultValue={new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date())} required /></label>
+                          : <label className="stack" style={{ gap: 3, fontSize: 12, flex: 1 }}><span className="sub">Qty{c.unit ? ` (${c.unit})` : ''}</span><input name="qty" className="fi" inputMode="decimal" defaultValue={c.qty} required /></label>}
+                        <label className="stack" style={{ gap: 3, fontSize: 12, flex: 1 }}><span className="sub">Rate{k === 'storage' ? ' / week' : k === 'drawings' ? ' / hr' : ''}</span><input name="rate" className="fi" inputMode="decimal" defaultValue={c.rate} required /></label>
+                      </div>
+                      {k === 'storage' && <span className="sub" style={{ fontSize: 12 }}>Counts every started week until the final invoice is issued.</span>}
+                      <button className="btn tight solid">Add to final invoice</button>
+                    </form>
+                  </details>
+                )) : (
+                  <form method="post" action="/api/projects" className="stack" style={{ gap: 6 }}>{hidden('unlock')}
+                    <span className="sub" style={{ fontSize: 13 }}>Change orders change what the client owes. Type your password to add one.</span>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <input type="password" name="password" className="fi" required autoComplete="current-password" aria-label={`Password for ${who}`} placeholder="Your password" style={{ flex: 1 }} />
+                      <button className="btn tight solid">Unlock 10 min</button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </details>
+          )}
           {p.stage === 'done' ? (
             <form method="post" action="/api/projects" style={{ display: 'flex', gap: 6 }}>{hidden('stage')}
               <button name="to" value="paid" className="btn tight pc-hbtn solid">Final payment received</button>
@@ -327,6 +365,36 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who }) {
               </span>
               {pr && <><span className="sub">With tax</span><span>{shown(money(pr.v.total))}</span>
                 <span className="sub">Payments</span><span style={{ fontSize: 13 }}>{pr.v.payments.map((x) => `${x.label} ${shown(money(x.amount))}`).join(' · ')}</span></>}
+              {(cos.length > 0 || p.final_invoiced_at) && <><span className="sub">Final invoice</span>
+                <div className="stack" style={{ gap: 4, fontSize: 13 }}>
+                  {balance && <div className="co-line"><span>Balance per proposal</span><span>{shown(money(balance.amount))}</span></div>}
+                  {cos.map((c) => (
+                    <details key={c.id} className="co-line-d">
+                      <summary className="co-line"><span>{c.description} <span className="sub">· {c.kind === 'storage' ? `${c.qty} wk${c.qty === 1 ? '' : 's'} from ${dday(c.start_on)}${c.running ? ', counting' : ''}` : `${c.qty}${CO_KINDS[c.kind]?.unit ? ` ${CO_KINDS[c.kind].unit}` : ''}`} @ {shown(money(c.rate))}</span></span><span>{shown(money(c.amount))}</span></summary>
+                      {unlocked > 0 && !p.final_invoiced_at && (
+                        <form method="post" action="/api/projects" className="stack" style={{ gap: 6, padding: '6px 0 8px' }}>{hidden('co_edit')}<input type="hidden" name="co" value={c.id} />
+                          <input name="description" className="fi" defaultValue={c.description} required aria-label="Line description" />
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            {c.kind === 'storage'
+                              ? <input type="date" name="start_on" className="fi" defaultValue={c.start_on} aria-label="Storage starts" style={{ flex: 1 }} />
+                              : <input name="qty" className="fi" inputMode="decimal" defaultValue={c.qty} aria-label="Quantity" style={{ flex: 1 }} />}
+                            <input name="rate" className="fi" inputMode="decimal" defaultValue={c.rate} aria-label="Rate" style={{ flex: 1 }} />
+                          </div>
+                          <div style={{ display: 'flex', gap: 6 }}><button className="btn tight solid">Save line</button><button name="remove" value="1" className="btn tight">Remove</button></div>
+                        </form>
+                      )}
+                    </details>
+                  ))}
+                  {coTax > 0 && <div className="co-line"><span className="sub">Tax on change orders</span><span>{shown(money(coTax))}</span></div>}
+                  <div className="co-line" style={{ fontWeight: 500, borderTop: '1px solid var(--line)', paddingTop: 4 }}><span>{balance ? 'Final invoice total' : 'Change orders total'}</span><span>{shown(money(finalTotal))}</span></div>
+                  {unlocked > 0 && (
+                    <form method="post" action="/api/projects" style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>{hidden('final_invoiced')}
+                      {p.final_invoiced_at
+                        ? <><span className="sub">Issued {day(p.final_invoiced_at)}</span><button name="undo" value="1" className="btn tight">Not sent yet</button></>
+                        : <><button className="btn tight">Final invoice issued</button><span className="sub" style={{ fontSize: 12 }}>Stops storage. Make it in QuickBooks with these lines.</span></>}
+                    </form>
+                  )}
+                </div></>}
               <span className="sub">Deposit</span><span>{p.deposit_at ? day(p.deposit_at) : '—'}</span>
               <span className="sub">Kickoff</span><span>{p.kickoff ? dday(p.kickoff) : '—'}</span>
               <span className="sub">Timeline</span><span>{pr?.d.timeline || '—'}</span>

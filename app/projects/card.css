@@ -98,3 +98,13 @@
 /* Half width: Job details above the log, one column. */
 .pb-pane:not(.wide) .pb-grid { grid-template-columns: 1fr; }
 .pb-pane:not(.wide) .pb-grid > .box:first-child { order: 2; }
+
+/* Change orders: C/O menu in the header, lines on the final invoice */
+.co-menu { width: 340px; }
+.co-item { border-top: 1px solid var(--line); padding-top: 6px; }
+.co-item > summary { cursor: pointer; font-weight: 500; font-size: 14px; padding: 2px 0; list-style: none; }
+.co-item > summary::-webkit-details-marker { display: none; }
+.co-item[open] > summary { margin-bottom: 6px; }
+.co-line { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.co-line-d > summary { list-style: none; cursor: pointer; }
+.co-line-d > summary::-webkit-details-marker { display: none; }

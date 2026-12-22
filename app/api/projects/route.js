@@ -1,4 +1,4 @@
-import { currentUser, checkPassword, moneyToken, MONEY_COOKIE, MONEY_MINUTES } from '../../../lib/auth.js';
+import { currentUser, checkPassword, moneyToken, moneyLeft, MONEY_COOKIE, MONEY_MINUTES } from '../../../lib/auth.js';
 import { createProjectManual, projectAct, ProjectError } from '../../../lib/projects.js';
 
 // Every form on the projects board posts here, then goes back to the board with the card still open.
@@ -31,6 +31,10 @@ export async function POST(req) {
   }
   if (f.get('op') === 'lock') {
     return withCookie(`${MONEY_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+  }
+  // Change orders change what the client owes: they need the same 10-minute password unlock as the contract amounts.
+  if (['co_add', 'co_edit', 'final_invoiced'].includes(String(f.get('op'))) && !(await moneyLeft(who))) {
+    return ajax ? Response.json({ error: 'Unlock the amounts first (Edit details → password).' }, { status: 403 }) : go('err', 'Unlock the amounts first: Edit details → your password.');
   }
   try {
     await projectAct(id, String(f.get('op') || ''), f, who);
