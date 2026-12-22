@@ -6,6 +6,7 @@ import Nav from '../Nav.js';
 import Msg from '../Msg.js';
 import { GmailButton, CopyPath, JobStatsEdit, UploadDrop, ProjectLog, MoneyTimer, NextSteps } from './CardClient.js';
 import { projectTodos } from '../../lib/todos.js';
+import { listStatus, statusFor } from '../../lib/progress.js';
 import { teamStatus } from '../../lib/team.js';
 import ProjectGantt from './ProjectGantt.js';
 import { schedule } from '../../lib/gantt.js';
@@ -47,6 +48,8 @@ function badges(p, today) {
   return out;
 }
 const RANK = { flag: 0, nudge: 1, info: 2, ok: 3 };
+// The wallpaper behind the list: soft diagonal ribbons, lime → red → lilac → blue.
+const RIBBONS = 'linear-gradient(115deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 40%, rgba(178,86,214,.55) 47%, rgba(0,0,0,0) 54%), linear-gradient(115deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 58%, rgba(132,68,206,.45) 64%, rgba(0,0,0,0) 70%), linear-gradient(115deg, #D6EA5C 0%, #E6E25A 11%, #EFA64A 20%, #E8573A 29%, #E6443A 33%, #F0C9BE 41%, #ECD6EA 47%, #C77BE0 53%, #ECD9F0 59%, #B9A3EE 68%, #7E9DEA 77%, #4C74E2 86%, #2C4BD6 95%, #22389F 100%)';
 
 // One list of active jobs. Each row says what happens next, who it's waiting on, and flags what needs attention.
 export default async function Projects({ searchParams }) {
@@ -91,40 +94,57 @@ export default async function Projects({ searchParams }) {
   // Busiest jobs first; jobs on hold always at the bottom.
   const list = rows.map((p) => ({ ...p, b: badges(p, today), act: act[p.id]?.n || 0, actLast: act[p.id]?.last ? new Date(act[p.id].last).getTime() : 0 }))
     .sort((x, y) => Number(!!x.hold) - Number(!!y.hold) || y.act - x.act || y.actLast - x.actLast || String(x.deadline || '9').localeCompare(String(y.deadline || '9')));
-  const n = (lvl) => list.filter((p) => p.b.some((b) => b.level === lvl)).length;
+  // Each tile peels back its slice of one wallpaper as far as the job has come; paid jobs (90 days) sit faded below.
+  const paidList = board.paidRows || [];
+  const ctx = await listStatus([...list, ...paidList].map((p) => p.id));
+  const TH = 84; const GAP = 8; const total = Math.max(1, list.length) * (TH + GAP) - GAP;
+  const tileBg = (prog, i, h = total) => {
+    const e = Math.round(prog * 1000) / 10;
+    return { backgroundImage: `linear-gradient(90deg, rgba(255,255,255,0) ${Math.max(0, e - 9)}%, #fff ${Math.min(100, e + 9)}%), ${RIBBONS}`,
+      backgroundSize: `100% ${h}px`, backgroundPosition: `0 -${i * (TH + GAP)}px`, backgroundRepeat: 'no-repeat' };
+  };
   return (
     <>
       <Nav who={who} active="projects" />
       <div className="bar pad">
-        <div className="title"><h1>Active projects</h1><div className="sub">{list.length} jobs · click one to open it</div></div>
+        <div className="title"><h1>Active projects</h1><div className="sub">{list.length} jobs</div></div>
         <a className="btn solid" href="/projects?new=1">+ New project</a>
-        <div className="chips">
-          <span className="chip flag">{n('flag')} need attention</span>
-          <span className="chip nudge">{list.filter((p) => !p.next_step && p.stage !== 'done').length} without a schedule</span>
-          <span className="chip">{list.filter((p) => p.stage === 'done').length} awaiting final payment</span>
-        </div>
       </div>
       <div className="pad"><Msg sp={sp} /></div>
-      <div className="pad plist">
-        {list.map((p) => (
-          <a key={p.id} href={`/projects?sel=${p.id}`} className={`prow ${p.b[0]?.level === 'flag' ? 'flag' : ''} ${sel?.id === p.id ? 'sel' : ''} ${p.stage === 'done' ? 'done' : ''}`}>
-            <div className="prow-id">
-              <span className="id">{p.code || '—'}</span>
-              <span className="prow-nm">{p.name}</span>
-              <span className="sub">{[p.company, p.client_name].filter(Boolean).join(' · ')}</span>
-            </div>
-            <div className="prow-next">
-              <span className="sub" style={{ fontSize: 11, letterSpacing: '.08em', textTransform: 'uppercase' }}>{p.hold ? 'On hold' : p.stage === 'done' ? 'Delivered' : 'Next step'}</span>
-              <span className={p.hold || p.next_step ? '' : 'sub'}>{p.hold ? p.hold_note : p.stage === 'done' ? 'Collect the balance.' : p.next_step || 'No schedule yet'}{!p.hold && p.next_due && p.stage !== 'done' ? <span className="sub"> · by {dday(p.next_due)}</span> : null}</span>
-            </div>
-            <div className="prow-b">
-              {p.b.map((b, k) => <span key={k} className={`badge ${b.level}`}>{b.text}</span>)}
-              <span className="prow-meta">{[p.act ? `${p.act} update${p.act === 1 ? '' : 's'} in 14 days` : 'quiet 14 days', p.total ? (unlocked > 0 ? money(Number(p.total)) : '$ ••••') : '', EXIT[p.exit] || ''].filter(Boolean).join(' · ')}</span>
-            </div>
-          </a>
-        ))}
+      <div className="pad rb-list">
+        {list.map((p, i) => {
+          const st = statusFor(p, ctx);
+          return (
+            <a key={p.id} href={`/projects?sel=${p.id}`} className={`rb-tile${sel?.id === p.id ? ' sel' : ''}${p.hold ? ' hold' : ''}`} style={{ height: TH, ...tileBg(st.progress, i) }}
+              aria-label={`${p.code || ''} ${p.name}: ${st.happened || 'no updates yet'}${st.next ? `. Next: ${st.next}` : ''}`}>
+              <span className="rb-id">
+                <span className="rb-code">{p.code || '—'}{p.repair ? <span className="rb-tag">Repair</span> : null}</span>
+                <span className="rb-nm">{p.name}</span>
+                <span className="rb-cl">{[p.company, p.client_name].filter(Boolean).join(' · ')}</span>
+              </span>
+              <span className="rb-st">
+                {st.happened && <span className="rb-hap">{st.happened}</span>}
+                {st.next && <><span aria-hidden="true">→</span><span className="rb-q">{st.next}</span></>}
+              </span>
+            </a>
+          );
+        })}
         {!list.length && <div className="sub" style={{ fontSize: 14 }}>No active projects yet.</div>}
-        <div className="sub" style={{ fontSize: 13 }}><a href="/projects/paid">{paid} paid in full</a></div>
+        {paidList.length > 0 && <div className="rb-div"><span>Paid in full</span><i /></div>}
+        {paidList.map((p, i) => (
+          <details key={p.id} className="rb-paid">
+            <summary className="rb-tile" style={{ height: TH, ...tileBg(1, i % Math.max(1, list.length)) }} aria-label={`${p.code} ${p.name}, paid in full. Open to reopen as a repair`}>
+              <span className="rb-id"><span className="rb-code">{p.code || '—'}</span><span className="rb-nm">{p.name}</span><span className="rb-cl">{[p.company, p.client_name].filter(Boolean).join(' · ')}</span></span>
+              <span className="rb-st"><span className="rb-q">Paid {p.final_paid_at ? new Date(p.final_paid_at).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' }) : ''}</span></span>
+            </summary>
+            <form method="post" action="/api/projects" className="rb-pop">
+              <input type="hidden" name="id" value={p.id} /><input type="hidden" name="op" value="reopen" />
+              <span>Move {p.code} back to active as a <b style={{ fontWeight: 500 }}>Repair</b>?</span>
+              <span style={{ display: 'flex', gap: 8 }}><button className="btn tight solid">Yes, reopen</button><a className="btn tight" href="/projects">Cancel</a></span>
+            </form>
+          </details>
+        ))}
+        <div className="sub" style={{ fontSize: 13 }}><a href="/projects/paid">All {paid} paid in full</a></div>
       </div>
       {(sel || sp.new) && (
         <>
