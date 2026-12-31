@@ -1,0 +1,20 @@
+/* Shop drawing review: the sheet (white paper on the dark portal), markers, sheet nav. */
+.ds-files { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ds-files .pbtn { position: relative; }
+.ds-sheet { position: relative; background: #fff; border: 1px solid #000; box-shadow: 0 30px 80px rgba(0,0,0,.55); padding: 10px; }
+.ds-box { overflow: auto; max-height: 78vh; min-height: 260px; }
+.ds-page { position: relative; margin: 0 auto; }
+.ds-over { position: absolute; inset: 0; }
+.ds-over.marking { cursor: crosshair; background: rgba(29, 79, 140, .05); outline: 2px dashed #1D4F8C; outline-offset: -2px; }
+.ds-msg { padding: 60px 20px; text-align: center; color: #55524F; font-size: 14px; }
+.ds-msg.err { color: #A8322C; }
+.ds-pend { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(360px, calc(100% - 40px)); background: var(--panel); border: 1px solid var(--ink); padding: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.45); z-index: 5; }
+.ds-nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.vbd { font: 400 11px/1 'DM Sans', sans-serif; letter-spacing: .06em; text-transform: uppercase; min-height: 32px; min-width: 40px; padding: 0 8px; border: 1px solid var(--field); background: #1D2533; color: var(--ink); cursor: pointer; }
+.vbd.on { background: var(--ink); color: #0E1218; border-color: var(--ink); }
+.ds-pin { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex: none; border-radius: 50%; border: 2px solid #fff; background: #CF7B4E; color: #0E1218; font: 500 12px/1 'DM Sans', sans-serif; cursor: pointer; padding: 0; }
+.ds-pin.on { background: #F0B93A; }
+.ds-pin.plain { background: transparent; color: var(--mute); border-color: var(--field); cursor: default; }
+.ds-mk { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border: 1px dashed var(--field); font-size: 14px; }
+@media (max-width: 640px) { .ds-nav { justify-content: center; } }
+@media print { .ds-box { max-height: none; overflow: visible; } .ds-sheet { box-shadow: none; } }

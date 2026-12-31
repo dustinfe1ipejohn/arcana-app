@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { ACTIONS, reviewByToken } from '../../../lib/models.js';
 import ModelReview from '../ModelReview.js';
 import '../../p/portal.css';
@@ -15,6 +15,7 @@ export default async function ModelPage({ params }) {
   const { token } = await params;
   const r = await reviewByToken(token);
   if (!r) notFound();
+  if (r.kind === 'drawings') redirect(`/d/${r.token}`);
   const status = r.status === 'open' ? 'Awaiting your review' : ACTIONS[r.status]?.label;
   const forWho = [r.client_name, r.company].filter(Boolean).join(', ');
   const actions = Object.fromEntries(Object.entries(ACTIONS).map(([k, a]) => [k, a]));

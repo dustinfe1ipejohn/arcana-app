@@ -225,7 +225,9 @@ export function NextSteps({ id, initial, team }) {
 
 // 3D model review: share one of the job's .glb files with the client on a private link (/m/…), emailed when
 // an address is given, and see each version's status.
-export function ModelShare({ id, files, email, reviews }) {
+export function ModelShare({ id, files, email, reviews, kind = 'model' }) {
+  const draw = kind === 'drawings';
+  const base = draw ? '/d/' : '/m/';
   const [file, setFile] = useState(files[0] || '');
   const [to, setTo] = useState(email);
   const [busy, setBusy] = useState(false);
@@ -233,7 +235,7 @@ export function ModelShare({ id, files, email, reviews }) {
   const [copied, setCopied] = useState(false);
   const share = async () => {
     setBusy(true); setRes(null);
-    const r = await fetch('/api/projects/models', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, file, to }) })
+    const r = await fetch('/api/projects/models', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, file, to, kind }) })
       .then((x) => x.json()).catch(() => ({ ok: false, error: 'No connection. Try again.' }));
     setBusy(false); setRes(r);
   };
@@ -241,16 +243,16 @@ export function ModelShare({ id, files, email, reviews }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--line, #ddd)', paddingTop: 10, marginTop: 4 }}>
       {reviews.map((r) => (
-        <a key={r.token} className="ms-file" href={`/m/${r.token}`} target="_blank" rel="noopener">
-          <span>Client review V{r.version}</span><span className="m">{r.label}{r.who ? ` · ${r.who}` : ''}{r.n ? ` · ${r.n} comment${r.n === 1 ? '' : 's'}` : ''}</span>
+        <a key={r.token} className="ms-file" href={`${base}${r.token}`} target="_blank" rel="noopener">
+          <span>Client review V{r.version}{r.file ? ` · ${r.file}` : ''}</span><span className="m">{r.label}{r.who ? ` · ${r.who}` : ''}{r.n ? ` · ${r.n} comment${r.n === 1 ? '' : 's'}` : ''}</span>
         </a>
       ))}
       {files.length ? (
         <>
           <span className="sub" style={{ fontSize: 12 }}>Share for client review{reviews.length ? ` (as V${reviews[0].version + 1})` : ''}</span>
-          {files.length > 1 && <select className="fi" value={file} onChange={(e) => setFile(e.target.value)} aria-label="Model file">{files.map((f) => <option key={f}>{f}</option>)}</select>}
+          {files.length > 1 && <select className="fi" value={file} onChange={(e) => setFile(e.target.value)} aria-label={draw ? 'Drawing set' : 'Model file'}>{files.map((f) => <option key={f}>{f}</option>)}</select>}
           <input className="fi" type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="client@email.com (blank = link only)" aria-label="Email the link to" />
-          <button type="button" className="btn tight solid" disabled={busy || !file} onClick={share}>{busy ? 'Sharing…' : to.trim() ? `Share ${file.length > 26 ? 'model' : file} & email` : 'Create review link'}</button>
+          <button type="button" className="btn tight solid" disabled={busy || !file} onClick={share}>{busy ? 'Sharing…' : to.trim() ? `Share ${file.length > 26 ? (draw ? 'set' : 'model') : file} & email` : 'Create review link'}</button>
           {res && !res.ok && <span className="msg err" style={{ margin: 0, fontSize: 12.5 }}>{res.error}</span>}
           {res?.ok && (
             <span style={{ fontSize: 12.5, display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -262,7 +264,7 @@ export function ModelShare({ id, files, email, reviews }) {
             </span>
           )}
         </>
-      ) : <span className="sub" style={{ fontSize: 12 }}>Upload the .glb above (Rhino: File → Export → glTF Binary), then share it for client review here.</span>}
+      ) : <span className="sub" style={{ fontSize: 12 }}>{draw ? 'Upload the drawing set as a PDF above, then share it for client review here.' : 'Upload the .glb above (Rhino: File → Export → glTF Binary), then share it for client review here.'}</span>}
     </div>
   );
 }

@@ -1,8 +1,8 @@
-import { ModelError, addComment, modelUrl, removeComment, submitReview } from '../../../lib/models.js';
+import { ModelError, addComment, markupLinks, markupsDone, modelUrl, removeComment, removeMarkup, submitReview } from '../../../lib/models.js';
 
 export const runtime = 'nodejs';
 
-// The client's 3D model page (/m/<token>): no sign-in, the private link is the key.
+// The client's 3D model (/m/<token>) and shop drawing (/d/<token>) review pages: no sign-in, the private link is the key.
 // GET ?token=…  → redirect to a short-lived Dropbox link for the .glb (the browser downloads it straight from Dropbox).
 export async function GET(req) {
   try {
@@ -18,7 +18,10 @@ export async function GET(req) {
 export async function POST(req) {
   const b = await req.json().catch(() => ({}));
   try {
-    if (b.op === 'comment') return Response.json({ ok: true, comments: await addComment(b.token, b.text, b.view, b.by) });
+    if (b.op === 'comment') return Response.json({ ok: true, comments: await addComment(b.token, b.text, b.view, b.by, b.mark) });
+    if (b.op === 'markup') return Response.json({ ok: true, ...(await markupLinks(b.token, b.names)) });
+    if (b.op === 'markupDone') return Response.json({ ok: true, markups: await markupsDone(b.token, b.names) });
+    if (b.op === 'markupRemove') return Response.json({ ok: true, markups: await removeMarkup(b.token, b.name) });
     if (b.op === 'remove') return Response.json({ ok: true, comments: await removeComment(b.token, b.n) });
     if (b.op === 'submit') return Response.json({ ok: true, ...(await submitReview(b.token, b.action, b.name, b.firm)) });
     return Response.json({ ok: false, error: 'Something was missing. Please try again.' }, { status: 400 });

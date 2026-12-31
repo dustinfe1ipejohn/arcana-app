@@ -9,7 +9,7 @@ export async function POST(req) {
   if (!who) return Response.json({ ok: false, error: 'Signed out. Reload the page.' }, { status: 401 });
   const b = await req.json().catch(() => ({}));
   try {
-    return Response.json({ ok: true, ...(await shareModel(Number(b.id), b.file, b.to, who)) });
+    return Response.json({ ok: true, ...(await shareModel(Number(b.id), b.file, b.to, who, b.kind === 'drawings' ? 'drawings' : 'model')) });
   } catch (e) {
     if (e instanceof ModelError) return Response.json({ ok: false, error: e.message }, { status: 400 });
     console.error('share model', e);
