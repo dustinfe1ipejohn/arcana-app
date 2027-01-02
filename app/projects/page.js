@@ -256,6 +256,12 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos, todos,
         </div>
         <div className="pc-acts">
           {days != null && <span className="pc-days" title={`Deposit paid ${day(p.deposit_at)}`}><b>{days}</b> day{days === 1 ? '' : 's'} since deposit</span>}
+          {p.stage === 'done' && (
+            <form method="post" action="/api/projects" style={{ display: 'flex', gap: 6 }}>{hidden('stage')}
+              <button name="to" value="paid" className="btn tight pc-hbtn solid">Final payment received</button>
+              <button name="to" value="fab" className="btn tight pc-hbtn">Not delivered yet</button>
+            </form>
+          )}
           <details className="pc-pop pc-menu">
             <summary className="btn tight pc-hbtn" aria-label="Project actions">Actions <span aria-hidden="true">▾</span></summary>
             <div className="pc-popc pc-mlist">
@@ -293,12 +299,7 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos, todos,
                 </div>
               </details>
             )}
-            {p.stage === 'done' ? (
-              <form method="post" action="/api/projects" className="pc-mgroup">{hidden('stage')}
-                <button name="to" value="paid" className="pc-mi">Final payment received</button>
-                <button name="to" value="fab" className="pc-mi">Not delivered yet</button>
-              </form>
-            ) : (
+            {p.stage === 'done' ? null : (
               <>
                 {p.hold ? (
                   <form method="post" action="/api/projects">{hidden('hold')}<button className="pc-mi">Take off hold</button></form>
