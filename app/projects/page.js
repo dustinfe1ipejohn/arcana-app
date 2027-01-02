@@ -275,7 +275,14 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos, todos,
           <details className="pc-pop pc-menu">
             <summary className="btn tight pc-hbtn" aria-label="Project actions">Actions <span aria-hidden="true">▾</span></summary>
             <div className="pc-popc pc-mlist">
-              <FinderButton path={p.dropbox_folder} menu />
+              {p.dropbox_folder ? <FinderButton path={p.dropbox_folder} menu /> : null}
+              {!p.parent_id && (
+                <form method="post" action="/api/projects">{hidden('folder')}
+                  <button className="pc-mi" title={p.dropbox_folder ? 'Adds 01_Intake … 05_Photos and the Design folders if any are missing' : 'Makes Family Room/1_Projects/<year>/<job> with all the phase folders'}>
+                    {p.dropbox_folder ? 'Fill in Dropbox folders' : 'Make Dropbox folder'}
+                  </button>
+                </form>
+              )}
               <GmailButton q={mailQ || p.name} menu />
               {!p.parent_id && p.code && (
                 <details className="pc-sub">
