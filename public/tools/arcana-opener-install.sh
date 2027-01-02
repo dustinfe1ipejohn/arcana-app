@@ -8,7 +8,7 @@ mkdir -p "$HOME/Applications"
 TMP="$(mktemp -d)"
 cat > "$TMP/opener.applescript" <<'AS'
 on open location theURL
-	set q to my after(theURL, "path=")
+	set q to my textAfter(theURL, "path=")
 	if q is "" then return
 	set rel to do shell script "printf '%s' " & quoted form of q & " | /usr/bin/perl -pe 's/%([0-9A-Fa-f]{2})/chr(hex($1))/ge'"
 	set root to ""
@@ -22,21 +22,21 @@ on open location theURL
 		display dialog "Dropbox isn't set up on this Mac, so the job folder can't be found." buttons {"OK"} default button 1 with title "ARCANA Opener"
 		return
 	end if
-	set target to root & rel
+	set dest to root & rel
 	-- Only folders inside Dropbox, never files or apps, and no ../ tricks.
-	set ok to do shell script "p=" & quoted form of target & "; r=" & quoted form of root & "; real=$(cd \"$p\" 2>/dev/null && pwd -P) || exit 0; rr=$(cd \"$r\" && pwd -P); case \"$real\" in \"$rr\"/*) case \"$real\" in *.app|*.app/*) ;; *) echo yes;; esac;; esac"
+	set ok to do shell script "p=" & quoted form of dest & "; r=" & quoted form of root & "; real=$(cd \"$p\" 2>/dev/null && pwd -P) || exit 0; rr=$(cd \"$r\" && pwd -P); case \"$real\" in \"$rr\"/*) case \"$real\" in *.app|*.app/*) ;; *) echo yes;; esac;; esac"
 	if ok is "yes" then
-		do shell script "/usr/bin/open " & quoted form of target
+		do shell script "/usr/bin/open " & quoted form of dest
 	else
 		display dialog "This folder isn't on this Mac yet:" & return & rel & return & return & "Make sure Dropbox has finished syncing it." buttons {"OK"} default button 1 with title "ARCANA Opener"
 	end if
 end open location
 
-on after(s, m)
+on textAfter(s, m)
 	set o to offset of m in s
 	if o is 0 then return ""
 	return text (o + (length of m)) thru -1 of s
-end after
+end textAfter
 
 on run
 	display dialog "ARCANA Opener is installed. Use Open in Finder on a project in app.arcana.work." buttons {"OK"} default button 1 with title "ARCANA Opener"
