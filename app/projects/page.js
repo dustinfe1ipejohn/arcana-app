@@ -284,6 +284,15 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos, todos,
                 </form>
               )}
               <GmailButton q={mailQ || p.name} menu />
+              {p.parent_id && (
+                <details className="pc-sub">
+                  <summary className="pc-mi">Delete sub-project</summary>
+                  <form method="post" action="/api/projects" className="pc-subc">{hidden('sub_delete')}
+                    <span className="sub" style={{ fontSize: 13 }}>Removes {p.code} · {p.name} and its next steps and log. The job and its other sub-projects stay.</span>
+                    <button className="btn tight" style={{ borderColor: '#A8322C', color: '#A8322C' }}>Delete {p.code}</button>
+                  </form>
+                </details>
+              )}
               {!p.parent_id && p.code && (
                 <details className="pc-sub">
                   <summary className="pc-mi">Add sub-project</summary>
