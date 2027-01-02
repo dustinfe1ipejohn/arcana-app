@@ -31,6 +31,24 @@ export function CopyPath({ value }) {
   return <button type="button" className="btn tight" title={value} onClick={async () => { try { await navigator.clipboard.writeText(value); setDone(true); setTimeout(() => setDone(false), 2000); } catch {} }}>{done ? 'Path copied ✓' : 'Copy path'}</button>;
 }
 
+// Opens the job's folder in Finder through the ARCANA Opener helper on this Mac (arcana://open?path=…).
+// Browsers can't open local folders themselves; without the helper, the button explains how to set it up.
+export function FinderButton({ path }) {
+  const [tried, setTried] = useState(false);
+  if (!path) return null;
+  const go = () => {
+    setTried(false);
+    window.location.href = `arcana://open?path=${encodeURIComponent(path)}`;
+    setTimeout(() => setTried(true), 1500);
+  };
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <button type="button" className="btn tight solid" title={path} onClick={go}>Open in Finder</button>
+      {tried && <a href="/finder-setup" className="sub" style={{ fontSize: 12 }}>Nothing opened? Set up this Mac</a>}
+    </span>
+  );
+}
+
 // Job statistics: read-only on the card; Edit opens the questions in a window on top.
 export function JobStatsEdit({ id, initial }) {
   const [open, setOpen] = useState(false);

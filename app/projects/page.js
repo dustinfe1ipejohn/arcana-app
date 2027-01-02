@@ -4,7 +4,7 @@ import { dropboxReady, listIntake } from '../../lib/dropbox.js';
 import { money, CHECKS, NYC_TAX } from '../../lib/proposalModel.js';
 import Nav from '../Nav.js';
 import Msg from '../Msg.js';
-import { GmailButton, CopyPath, JobStatsEdit, UploadDrop, ProjectLog, MoneyTimer, NextSteps, ModelShare } from './CardClient.js';
+import { GmailButton, CopyPath, FinderButton, JobStatsEdit, UploadDrop, ProjectLog, MoneyTimer, NextSteps, ModelShare } from './CardClient.js';
 import { actionsFor, reviewsFor } from '../../lib/models.js';
 import { projectTodos } from '../../lib/todos.js';
 import { listStatus, statusFor } from '../../lib/progress.js';
@@ -344,7 +344,7 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos, todos,
         <div className="pc-box">
           <div className="pc-mtop">
             <span className="sub" style={{ fontSize: 12 }}>Hover a milestone for its files · <i className="pc-dk" aria-hidden="true" /> needs client approval{p.deadline ? ` · deadline ${dday(p.deadline)}` : ''}</span>
-            <span style={{ display: 'flex', gap: 6 }}><GmailButton q={mailQ || p.name} /><CopyPath value={p.dropbox_folder} /></span>
+            <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><FinderButton path={p.dropbox_folder} /><GmailButton q={mailQ || p.name} /><CopyPath value={p.dropbox_folder} /></span>
           </div>
           <ol className="ms-row" style={{ gridTemplateColumns: `repeat(${ms.length}, minmax(0, 1fr))`, '--n': ms.length, '--done': Math.max(0, current < 0 ? ms.length - 1 : current - 1) }} aria-label="Job milestones">
             {ms.map((m, i) => {
