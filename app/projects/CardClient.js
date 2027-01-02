@@ -286,3 +286,15 @@ export function ModelShare({ id, files, email, reviews, kind = 'model' }) {
     </div>
   );
 }
+
+// × in the corner of a sub-project on the list: first click asks, second deletes.
+export function SubX({ id, code, name }) {
+  const [ask, setAsk] = useState(false);
+  useEffect(() => { if (!ask) return undefined; const t = setTimeout(() => setAsk(false), 4000); return () => clearTimeout(t); }, [ask]);
+  return (
+    <form method="post" action="/api/projects" className={`rb-x${ask ? ' ask' : ''}`} onSubmit={(e) => { if (!ask) { e.preventDefault(); setAsk(true); } }}>
+      <input type="hidden" name="id" value={id} /><input type="hidden" name="op" value="sub_delete" />
+      <button aria-label={ask ? `Confirm: delete ${code} ${name}` : `Delete sub-project ${code} ${name}`} title={ask ? 'Click again to delete' : 'Delete this sub-project'}>{ask ? 'Delete?' : '×'}</button>
+    </form>
+  );
+}

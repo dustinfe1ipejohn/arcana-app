@@ -4,7 +4,7 @@ import { dropboxReady, listIntake } from '../../lib/dropbox.js';
 import { money, CHECKS, NYC_TAX } from '../../lib/proposalModel.js';
 import Nav from '../Nav.js';
 import Msg from '../Msg.js';
-import { GmailButton, FinderButton, JobStatsEdit, UploadDrop, ProjectLog, MoneyTimer, NextSteps, ModelShare } from './CardClient.js';
+import { GmailButton, FinderButton, SubX, JobStatsEdit, UploadDrop, ProjectLog, MoneyTimer, NextSteps, ModelShare } from './CardClient.js';
 import { actionsFor, reviewsFor } from '../../lib/models.js';
 import { projectTodos } from '../../lib/todos.js';
 import { listStatus, statusFor } from '../../lib/progress.js';
@@ -132,18 +132,21 @@ export default async function Projects({ searchParams }) {
         {list.map((p, i) => {
           const st = statusFor(p, ctx);
           return (
-            <a key={p.id} href={`/projects?sel=${p.id}`} className={`rb-tile${sel?.id === p.id ? ' sel' : ''}${p.hold ? ' hold' : ''}${p.sub ? ' sub' : ''}`} style={{ height: p.sub ? SH : TH, ...tileBg(st.progress, i) }}
-              aria-label={`${p.code || ''} ${p.name}: ${st.happened || 'no updates yet'}${st.next ? `. Next: ${st.next}` : ''}`}>
-              <span className="rb-id">
-                <span className="rb-code">{p.code || '—'}{p.repair ? <span className="rb-tag">Repair</span> : null}</span>
-                <span className="rb-nm">{p.name}</span>
-                {!p.sub && <span className="rb-cl">{[p.company, p.client_name].filter(Boolean).join(' · ')}</span>}
-              </span>
-              <span className="rb-st">
-                {st.happened && <span className="rb-hap">{st.happened}</span>}
-                {st.next && <><span aria-hidden="true">→</span><span className="rb-q">{st.next}</span></>}
-              </span>
-            </a>
+            <div key={p.id} className={p.sub ? 'rb-subwrap' : 'rb-wrap'}>
+              <a href={`/projects?sel=${p.id}`} className={`rb-tile${sel?.id === p.id ? ' sel' : ''}${p.hold ? ' hold' : ''}${p.sub ? ' sub' : ''}`} style={{ height: p.sub ? SH : TH, ...tileBg(st.progress, i) }}
+                aria-label={`${p.code || ''} ${p.name}: ${st.happened || 'no updates yet'}${st.next ? `. Next: ${st.next}` : ''}`}>
+                <span className="rb-id">
+                  <span className="rb-code">{p.code || '—'}{p.repair ? <span className="rb-tag">Repair</span> : null}</span>
+                  <span className="rb-nm">{p.name}</span>
+                  {!p.sub && <span className="rb-cl">{[p.company, p.client_name].filter(Boolean).join(' · ')}</span>}
+                </span>
+                <span className="rb-st">
+                  {st.happened && <span className="rb-hap">{st.happened}</span>}
+                  {st.next && <><span aria-hidden="true">→</span><span className="rb-q">{st.next}</span></>}
+                </span>
+              </a>
+              {p.sub && <SubX id={p.id} code={p.code} name={p.name} />}
+            </div>
           );
         })}
         {!list.length && <div className="sub" style={{ fontSize: 14 }}>No active projects yet.</div>}

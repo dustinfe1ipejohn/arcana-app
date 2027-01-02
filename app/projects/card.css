@@ -157,3 +157,9 @@
 /* Sub-projects: indented under their job, a little shorter. */
 .rb-tile.sub { margin-left: 44px; border-left: 4px solid #B9B3AA; }
 .rb-tile.sub .rb-code { font-size: 12px; }
+.rb-wrap, .rb-subwrap { position: relative; }
+.rb-subwrap .rb-tile { padding-right: 88px; }
+.rb-x { position: absolute; top: 6px; right: 8px; }
+.rb-x button { min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: 14px; background: transparent; color: #8A8783; font: 400 18px/1 'DM Sans', sans-serif; cursor: pointer; }
+.rb-x button:hover { background: #F1F0EE; color: #231F20; border-color: #CFCCC7; }
+.rb-x.ask button { background: #A8322C; border-color: #A8322C; color: #fff; font-size: 12px; letter-spacing: .04em; }
