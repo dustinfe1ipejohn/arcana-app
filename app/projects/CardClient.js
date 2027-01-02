@@ -15,12 +15,12 @@ const post = async (fields) => {
 };
 
 // Gmail filtered to this job, in its own window beside the app (Gmail can't be shown inside the app).
-export function GmailButton({ q }) {
+export function GmailButton({ q, menu = false }) {
   const href = `https://mail.google.com/mail/u/0/#search/${encodeURIComponent(q)}`;
   return (
-    <a className="btn tight solid" href={href} target="arcana-mail" rel="noopener"
+    <a className={menu ? 'pc-mi' : 'btn tight solid'} href={href} target="arcana-mail" rel="noopener"
       onClick={(e) => { e.preventDefault(); window.open(href, 'arcana-mail', `width=760,height=900,left=${Math.max(0, window.screen.availWidth - 760)},top=0`); }}>
-      Open in Gmail ↗
+      {menu ? 'Gmail ↗' : 'Open in Gmail ↗'}
     </a>
   );
 }
@@ -33,7 +33,7 @@ export function CopyPath({ value }) {
 
 // Opens the job's folder in Finder through the ARCANA Opener helper on this Mac (arcana://open?path=…).
 // Browsers can't open local folders themselves; without the helper, the button explains how to set it up.
-export function FinderButton({ path }) {
+export function FinderButton({ path, menu = false }) {
   const [tried, setTried] = useState(false);
   if (!path) return null;
   const go = () => {
@@ -42,9 +42,9 @@ export function FinderButton({ path }) {
     setTimeout(() => setTried(true), 1500);
   };
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-      <button type="button" className="btn tight solid" title={path} onClick={go}>Open in Finder</button>
-      {tried && <a href="/finder-setup" className="sub" style={{ fontSize: 12 }}>Nothing opened? Set up this Mac</a>}
+    <span style={{ display: 'inline-flex', flexDirection: menu ? 'column' : 'row', alignItems: menu ? 'stretch' : 'center', gap: menu ? 2 : 6 }}>
+      <button type="button" className={menu ? 'pc-mi' : 'btn tight solid'} title={path} onClick={go}>{menu ? 'Dropbox Folder' : 'Open in Finder'}</button>
+      {tried && <a href="/finder-setup" className="sub" style={{ fontSize: 12, padding: menu ? '0 10px 4px' : 0 }}>Nothing opened? Set up this Mac</a>}
     </span>
   );
 }

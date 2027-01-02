@@ -4,7 +4,7 @@ import { dropboxReady, listIntake } from '../../lib/dropbox.js';
 import { money, CHECKS, NYC_TAX } from '../../lib/proposalModel.js';
 import Nav from '../Nav.js';
 import Msg from '../Msg.js';
-import { GmailButton, CopyPath, FinderButton, JobStatsEdit, UploadDrop, ProjectLog, MoneyTimer, NextSteps, ModelShare } from './CardClient.js';
+import { GmailButton, FinderButton, JobStatsEdit, UploadDrop, ProjectLog, MoneyTimer, NextSteps, ModelShare } from './CardClient.js';
 import { actionsFor, reviewsFor } from '../../lib/models.js';
 import { projectTodos } from '../../lib/todos.js';
 import { listStatus, statusFor } from '../../lib/progress.js';
@@ -256,58 +256,65 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos, todos,
         </div>
         <div className="pc-acts">
           {days != null && <span className="pc-days" title={`Deposit paid ${day(p.deposit_at)}`}><b>{days}</b> day{days === 1 ? '' : 's'} since deposit</span>}
-          {!p.final_invoiced_at && p.stage !== 'paid' && (
-            <details className="pc-pop">
-              <summary className="btn tight pc-hbtn" aria-label="Change order">C/O</summary>
-              <div className="pc-popc co-menu">
-                <span className="sub" style={{ fontSize: 12 }}>Change order · adds a line to the final invoice</span>
-                {unlocked > 0 ? Object.entries(CO_KINDS).map(([k, c]) => (
-                  <details key={k} className="co-item">
-                    <summary>{c.label}</summary>
-                    <form method="post" action="/api/projects" className="stack" style={{ gap: 6 }}>{hidden('co_add')}<input type="hidden" name="kind" value={k} />
-                      <label className="stack" style={{ gap: 3, fontSize: 12 }}><span className="sub">Line description</span><input name="description" className="fi" defaultValue={c.description} required placeholder="What it's for" /></label>
+          <details className="pc-pop pc-menu">
+            <summary className="btn tight pc-hbtn" aria-label="Project actions">Actions <span aria-hidden="true">▾</span></summary>
+            <div className="pc-popc pc-mlist">
+              <FinderButton path={p.dropbox_folder} menu />
+              <GmailButton q={mailQ || p.name} menu />
+            {!p.final_invoiced_at && p.stage !== 'paid' && (
+              <details className="pc-sub">
+                <summary className="pc-mi">Change Order</summary>
+                <div className="pc-subc">
+                  <span className="sub" style={{ fontSize: 12 }}>Change order · adds a line to the final invoice</span>
+                  {unlocked > 0 ? Object.entries(CO_KINDS).map(([k, c]) => (
+                    <details key={k} className="co-item">
+                      <summary>{c.label}</summary>
+                      <form method="post" action="/api/projects" className="stack" style={{ gap: 6 }}>{hidden('co_add')}<input type="hidden" name="kind" value={k} />
+                        <label className="stack" style={{ gap: 3, fontSize: 12 }}><span className="sub">Line description</span><input name="description" className="fi" defaultValue={c.description} required placeholder="What it's for" /></label>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          {k === 'storage'
+                            ? <label className="stack" style={{ gap: 3, fontSize: 12, flex: 1 }}><span className="sub">Starts</span><input type="date" name="start_on" className="fi" defaultValue={new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date())} required /></label>
+                            : <label className="stack" style={{ gap: 3, fontSize: 12, flex: 1 }}><span className="sub">Qty{c.unit ? ` (${c.unit})` : ''}</span><input name="qty" className="fi" inputMode="decimal" defaultValue={c.qty} required /></label>}
+                          <label className="stack" style={{ gap: 3, fontSize: 12, flex: 1 }}><span className="sub">Rate{k === 'storage' ? ' / week' : k === 'drawings' ? ' / hr' : ''}</span><input name="rate" className="fi" inputMode="decimal" defaultValue={c.rate} required /></label>
+                        </div>
+                        {k === 'storage' && <span className="sub" style={{ fontSize: 12 }}>Counts every started week until the final invoice is issued.</span>}
+                        <button className="btn tight solid">Add to final invoice</button>
+                      </form>
+                    </details>
+                  )) : (
+                    <form method="post" action="/api/projects" className="stack" style={{ gap: 6 }}>{hidden('unlock')}
+                      <span className="sub" style={{ fontSize: 13 }}>Change orders change what the client owes. Type your password to add one.</span>
                       <div style={{ display: 'flex', gap: 6 }}>
-                        {k === 'storage'
-                          ? <label className="stack" style={{ gap: 3, fontSize: 12, flex: 1 }}><span className="sub">Starts</span><input type="date" name="start_on" className="fi" defaultValue={new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date())} required /></label>
-                          : <label className="stack" style={{ gap: 3, fontSize: 12, flex: 1 }}><span className="sub">Qty{c.unit ? ` (${c.unit})` : ''}</span><input name="qty" className="fi" inputMode="decimal" defaultValue={c.qty} required /></label>}
-                        <label className="stack" style={{ gap: 3, fontSize: 12, flex: 1 }}><span className="sub">Rate{k === 'storage' ? ' / week' : k === 'drawings' ? ' / hr' : ''}</span><input name="rate" className="fi" inputMode="decimal" defaultValue={c.rate} required /></label>
+                        <input type="password" name="password" className="fi" required autoComplete="current-password" aria-label={`Password for ${who}`} placeholder="Your password" style={{ flex: 1 }} />
+                        <button className="btn tight solid">Unlock 10 min</button>
                       </div>
-                      {k === 'storage' && <span className="sub" style={{ fontSize: 12 }}>Counts every started week until the final invoice is issued.</span>}
-                      <button className="btn tight solid">Add to final invoice</button>
+                    </form>
+                  )}
+                </div>
+              </details>
+            )}
+            {p.stage === 'done' ? (
+              <form method="post" action="/api/projects" className="pc-mgroup">{hidden('stage')}
+                <button name="to" value="paid" className="pc-mi">Final payment received</button>
+                <button name="to" value="fab" className="pc-mi">Not delivered yet</button>
+              </form>
+            ) : (
+              <>
+                {p.hold ? (
+                  <form method="post" action="/api/projects">{hidden('hold')}<button className="pc-mi">Take off hold</button></form>
+                ) : (
+                  <details className="pc-sub">
+                    <summary className="pc-mi">Put on Hold</summary>
+                    <form method="post" action="/api/projects" className="pc-subc">{hidden('hold')}
+                      <textarea name="note" className="fi" rows={3} required placeholder="Reason it's on hold, e.g. waiting on the client's finish choice" />
+                      <button className="btn tight solid">Put on hold</button>
                     </form>
                   </details>
-                )) : (
-                  <form method="post" action="/api/projects" className="stack" style={{ gap: 6 }}>{hidden('unlock')}
-                    <span className="sub" style={{ fontSize: 13 }}>Change orders change what the client owes. Type your password to add one.</span>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <input type="password" name="password" className="fi" required autoComplete="current-password" aria-label={`Password for ${who}`} placeholder="Your password" style={{ flex: 1 }} />
-                      <button className="btn tight solid">Unlock 10 min</button>
-                    </div>
-                  </form>
                 )}
-              </div>
-            </details>
-          )}
-          {p.stage === 'done' ? (
-            <form method="post" action="/api/projects" style={{ display: 'flex', gap: 6 }}>{hidden('stage')}
-              <button name="to" value="paid" className="btn tight pc-hbtn solid">Final payment received</button>
-              <button name="to" value="fab" className="btn tight pc-hbtn">Not delivered yet</button>
-            </form>
-          ) : (
-            <>
-              {p.hold ? (
-                <form method="post" action="/api/projects">{hidden('hold')}<button className="btn tight pc-hbtn">Take off hold</button></form>
-              ) : (
-                <details className="pc-pop">
-                  <summary className="btn tight pc-hbtn">Put on hold</summary>
-                  <form method="post" action="/api/projects" className="pc-popc">{hidden('hold')}
-                    <textarea name="note" className="fi" rows={3} required placeholder="Reason it's on hold, e.g. waiting on the client's finish choice" />
-                    <button className="btn tight solid">Put on hold</button>
-                  </form>
-                </details>
-              )}
-            </>
-          )}
+              </>
+            )}
+            </div>
+          </details>
           <a href={`/projects?sel=${p.id}${wide ? '' : '&wide=1'}`} className="pc-max" aria-label={wide ? 'Half width' : 'Full width'} title={wide ? 'Half width' : 'Full width'}>
             {wide
               ? <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" /></svg>
@@ -344,7 +351,7 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos, todos,
         <div className="pc-box">
           <div className="pc-mtop">
             <span className="sub" style={{ fontSize: 12 }}>Hover a milestone for its files · <i className="pc-dk" aria-hidden="true" /> needs client approval{p.deadline ? ` · deadline ${dday(p.deadline)}` : ''}</span>
-            <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><FinderButton path={p.dropbox_folder} /><GmailButton q={mailQ || p.name} /><CopyPath value={p.dropbox_folder} /></span>
+            
           </div>
           <ol className="ms-row" style={{ gridTemplateColumns: `repeat(${ms.length}, minmax(0, 1fr))`, '--n': ms.length, '--done': Math.max(0, current < 0 ? ms.length - 1 : current - 1) }} aria-label="Job milestones">
             {ms.map((m, i) => {
