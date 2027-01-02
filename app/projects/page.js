@@ -295,7 +295,8 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos, todos,
                         {it.title}{(p.subs || []).some((x) => x.name === it.title) ? <span className="sub" style={{ fontSize: 12 }}> · added</span> : null}
                       </label>
                     ))}
-                    <input name="name" className="fi" placeholder={p.proposal?.d?.items?.length ? 'Or type another part' : 'Name, e.g. Stainless floating shelf'} maxLength={120} />
+                    <textarea name="name" className="fi" rows={4} placeholder={'One sub-project per line, e.g.\nA - Cellar Level Laundry Room\nB - Ground Floor Entry Hall'} />
+                    <span className="sub" style={{ fontSize: 12 }}>Paste a whole list: every line becomes a sub-project, numbered in that order.</span>
                     <button className="btn tight solid">Add</button>
                   </form>
                 </details>
