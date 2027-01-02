@@ -154,3 +154,6 @@
 .pc-sub[open] > summary.pc-mi::after { content: '⌄'; }
 .pc-subc { display: flex; flex-direction: column; gap: 8px; padding: 4px 10px 10px; }
 .pc-mgroup { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--line); padding-top: 4px; margin-top: 2px; }
+/* Sub-projects: indented under their job, a little shorter. */
+.rb-tile.sub { margin-left: 44px; border-left: 4px solid #B9B3AA; }
+.rb-tile.sub .rb-code { font-size: 12px; }

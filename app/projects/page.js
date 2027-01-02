@@ -99,22 +99,32 @@ export default async function Projects({ searchParams }) {
       .map((f) => ({ name: f.name, href: `/api/projects/files?id=${sel.id}&path=${encodeURIComponent(f.name)}`, meta: 'PDF' }));
   }
   // Busiest jobs first; jobs on hold always at the bottom.
-  const list = rows.map((p) => ({ ...p, b: badges(p, today), act: act[p.id]?.n || 0, actLast: act[p.id]?.last ? new Date(act[p.id].last).getTime() : 0 }))
+  const all = rows.map((p) => ({ ...p, b: badges(p, today), act: act[p.id]?.n || 0, actLast: act[p.id]?.last ? new Date(act[p.id].last).getTime() : 0 }));
+  // Sub-projects sit right under their job, indented, in number order; a sub-project whose job is already
+  // paid shows on its own.
+  const ids = new Set(all.map((p) => p.id));
+  const kids = {};
+  for (const p of all) if (p.parent_id && ids.has(p.parent_id)) (kids[p.parent_id] ||= []).push(p);
+  const top = all.filter((p) => !(p.parent_id && ids.has(p.parent_id)))
     .sort((x, y) => Number(!!x.hold) - Number(!!y.hold) || y.act - x.act || y.actLast - x.actLast || String(x.deadline || '9').localeCompare(String(y.deadline || '9')));
+  const list = top.flatMap((p) => [p, ...(kids[p.id] || []).sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true })).map((k) => ({ ...k, sub: true }))]);
   // Each tile peels back its slice of one wallpaper as far as the job has come; paid jobs (90 days) sit faded below.
   const paidList = board.paidRows || [];
   const ctx = await listStatus([...list, ...paidList].map((p) => p.id));
-  const TH = 84; const GAP = 8; const total = Math.max(1, list.length) * (TH + GAP) - GAP;
+  const TH = 84; const SH = 58; const GAP = 8;
+  const tops = []; let y = 0;
+  for (const p of list) { tops.push(y); y += (p.sub ? SH : TH) + GAP; }
+  const total = Math.max(1, y - GAP);
   const tileBg = (prog, i, h = total) => {
     const e = Math.round(prog * 1000) / 10;
     return { backgroundImage: `linear-gradient(90deg, rgba(255,255,255,0) ${Math.max(0, e - 9)}%, #fff ${Math.min(100, e + 9)}%), ${RIBBONS}`,
-      backgroundSize: `100% ${h}px`, backgroundPosition: `0 -${i * (TH + GAP)}px`, backgroundRepeat: 'no-repeat' };
+      backgroundSize: `100% ${h}px`, backgroundPosition: `0 -${h === total ? tops[i] ?? i * (TH + GAP) : i * (TH + GAP)}px`, backgroundRepeat: 'no-repeat' };
   };
   return (
     <>
       <Nav who={who} active="projects" />
       <div className="bar pad">
-        <div className="title"><h1>Active projects</h1><div className="sub">{list.length} jobs</div></div>
+        <div className="title"><h1>Active projects</h1><div className="sub">{top.length} jobs{list.length > top.length ? ` · ${list.length - top.length} sub-projects` : ''}</div></div>
         <a className="btn solid" href="/projects?new=1">+ New project</a>
       </div>
       <div className="pad"><Msg sp={sp} /></div>
@@ -122,12 +132,12 @@ export default async function Projects({ searchParams }) {
         {list.map((p, i) => {
           const st = statusFor(p, ctx);
           return (
-            <a key={p.id} href={`/projects?sel=${p.id}`} className={`rb-tile${sel?.id === p.id ? ' sel' : ''}${p.hold ? ' hold' : ''}`} style={{ height: TH, ...tileBg(st.progress, i) }}
+            <a key={p.id} href={`/projects?sel=${p.id}`} className={`rb-tile${sel?.id === p.id ? ' sel' : ''}${p.hold ? ' hold' : ''}${p.sub ? ' sub' : ''}`} style={{ height: p.sub ? SH : TH, ...tileBg(st.progress, i) }}
               aria-label={`${p.code || ''} ${p.name}: ${st.happened || 'no updates yet'}${st.next ? `. Next: ${st.next}` : ''}`}>
               <span className="rb-id">
                 <span className="rb-code">{p.code || '—'}{p.repair ? <span className="rb-tag">Repair</span> : null}</span>
                 <span className="rb-nm">{p.name}</span>
-                <span className="rb-cl">{[p.company, p.client_name].filter(Boolean).join(' · ')}</span>
+                {!p.sub && <span className="rb-cl">{[p.company, p.client_name].filter(Boolean).join(' · ')}</span>}
               </span>
               <span className="rb-st">
                 {st.happened && <span className="rb-hap">{st.happened}</span>}
@@ -252,7 +262,7 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos, todos,
         <div className="pc-title">
           <span className="pc-code">{p.code || 'No number'}</span>
           <span className="pc-name">{p.name}</span>
-          <span className="pc-client">{[p.company, p.client_name].filter(Boolean).join(' · ')}</span>
+          <span className="pc-client">{p.parent ? <>Sub-project of <a href={`/projects?sel=${p.parent.id}`} style={{ color: 'inherit' }}>{p.parent.code} · {p.parent.name}</a></> : [p.company, p.client_name].filter(Boolean).join(' · ')}</span>
         </div>
         <div className="pc-acts">
           {days != null && <span className="pc-days" title={`Deposit paid ${day(p.deposit_at)}`}><b>{days}</b> day{days === 1 ? '' : 's'} since deposit</span>}
@@ -267,6 +277,22 @@ function Pane({ p, sched, notes, photos, wide, files, unlocked, who, cos, todos,
             <div className="pc-popc pc-mlist">
               <FinderButton path={p.dropbox_folder} menu />
               <GmailButton q={mailQ || p.name} menu />
+              {!p.parent_id && p.code && (
+                <details className="pc-sub">
+                  <summary className="pc-mi">Add sub-project</summary>
+                  <form method="post" action="/api/projects" className="pc-subc">{hidden('sub_add')}
+                    <span className="sub" style={{ fontSize: 12 }}>Each part gets its own row under this job ({p.code}.1, {p.code}.2…).</span>
+                    {(p.proposal?.d?.items || []).filter((it) => it.title).map((it, k) => (
+                      <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}>
+                        <input type="checkbox" name="name" value={it.title} disabled={(p.subs || []).some((x) => x.name === it.title)} />
+                        {it.title}{(p.subs || []).some((x) => x.name === it.title) ? <span className="sub" style={{ fontSize: 12 }}> · added</span> : null}
+                      </label>
+                    ))}
+                    <input name="name" className="fi" placeholder={p.proposal?.d?.items?.length ? 'Or type another part' : 'Name, e.g. Stainless floating shelf'} maxLength={120} />
+                    <button className="btn tight solid">Add</button>
+                  </form>
+                </details>
+              )}
             {!p.final_invoiced_at && p.stage !== 'paid' && (
               <details className="pc-sub">
                 <summary className="pc-mi">Change Order</summary>

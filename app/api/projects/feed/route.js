@@ -12,7 +12,7 @@ export async function GET(req) {
   if (!ok) return Response.json({ error: 'Not allowed.' }, { status: 401 });
   const { rows } = await query(
     `select id, code, name, coalesce(nullif(company, ''), client_name) as client, stage, hold
-       from projects where stage <> 'paid' order by code nulls last, name`,
+       from projects where stage <> 'paid' and parent_id is null order by code nulls last, name`,
   );
   return Response.json({ at: new Date().toISOString(), projects: rows.map((r) => ({ id: String(r.id), code: r.code || null, name: r.name, client: r.client || null, stage: r.stage, hold: !!r.hold })) });
 }
